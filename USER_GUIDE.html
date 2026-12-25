@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PyWorld Bridge 独立版｜使い方</title>
+<style>body{font:16px/1.75 system-ui,sans-serif;color:#20282e;background:#fff;margin:auto;padding:28px 20px;max-width:850px}
+h1,h2,h3{line-height:1.3;color:#193751}h2{margin-top:2em;border-bottom:1px solid #d7dfe7;padding-bottom:8px}a{color:#17518c}
+pre,code{font-family:Consolas,monospace;background:#f0f4f7}pre{padding:14px;overflow:auto}aside{padding:8px 16px;background:#eff6fb;border-left:4px solid #3e719a}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #d7dfe7;padding:8px;text-align:left;vertical-align:top}h3{margin-top:1.75em}dt{font-weight:700;margin-top:10px}dd{margin-left:0}</style>
+<h1>PyWorld Bridge 独立版 開発ガイド</h1>
+<p><a href="API_REFERENCE.html"><strong>APIリファレンス（関数・引数・戻り値・イベント）を開く</strong></a></p>
+<p>Windowsのエディタから、Minecraft 統合版のテストワールドをPython風のコードで操作できます。普通のPythonの練習にも使えますが、ゲーム側で動く言語機能とは別です。</p>
+<p><strong>Minecraftの非公式ツールです。Mojang・Microsoftによる承認・提携はありません。</strong> 配布者：yano88888。 製品に関する連絡・不具合報告：<a href="https://github.com/yano88888/pyworld-bridge-independent/issues">GitHub Issues</a>（公開）。</p>
+<nav><a href="#learn">開発ガイド：コードを書く</a> ｜ <a href="#setup">初回準備</a> ｜ <a href="#run">接続と実行</a> ｜ <a href="#edit">書き方</a> ｜ <a href="#errors">困ったとき</a> ｜ <a href="#starter">最初のサンプル</a> ｜ <a href="#verify">確認の仕方</a> ｜ <a href="#extra">おまけ</a></nav>
+<h2 id="setup">初回準備</h2>
+<ol>
+<li>Python 3.10以降（Tkinter付き）、Node.js、Minecraft for Windows（統合版）を用意します。普通のPythonだけ試す場合はNode.jsとMinecraftは不要です。</li>
+<li>まずWindows用ZIPを新しいフォルダにすべて展開します。初回のみ展開先で <code>Setup.cmd</code> を実行します。接続用の依存パッケージが入ります。以後は <code>Open-Editor.cmd</code> または作成済みの起動ショートカットを使います。</li>
+<li>0.4.7パックでは、ゲーム側の状態を「実行中」「待機中（wait）」「イベント待ち」「完了・接続は維持」と表示します。短い処理は途中の表示を飛ばすことがあります。<code>wait()</code> はコード内の待機、「ゲームの応答待ち」は通信が応答しない状態です。「イベント待ち」は失敗や完了ではなく、登録済みのイベントを受け付けています。</li>
+<li>実行エラーは「問題」欄に行と原因の種類が出ます。詳しいゲーム側のエラー文はマイクラのチャットで確認できます。</li>
+<li>専用のQAワールドと接続済みなら、「ドキュメント → QA：接続済みのまま再実行20周」で連続確認できます。接続がないときは新しくつながず、試験をスキップします。「実行を停止」で中断でき、開いているコードは書き換えません。</li>
+<li>「表示 → マイクラの実行行を表示」は0.4.6から利用できます。いま実行している行、または直近の行を緑色で表示します。高速な処理は全行が見えるわけではありません。<code>wait()</code> などで実行が継続している間はその行を表示します。</li>
+<li>ゲームの機能を使う場合、<a href="PyWorld-Independent-0.4.7.mcpack">PyWorld Independent 0.4.7 パック</a>をMinecraftに取り込みます。</li>
+<li>既存の本番ワールドではなく、新しいテストワールドかコピーを使います。「ビヘイビアーパック」で独立版0.4.7だけを有効にします。コマンドにはワールド側の権限やチート設定が必要なものがあります。</li>
+</ol>
+<aside><strong>古い版と見分けるには：</strong>エディタのログ「実行パック 0.4.7 に接続」を確認します。0.4.6以前ならワールドを保存して終了し、有効なビヘイビアーパックの古い独立版を外して0.4.7を選び直します。開き直しても旧版なら、Minecraftを一度終了・起動して確認します。旧版の削除は不要です。</aside>
+<h2 id="run">接続 → 実行 → 停止</h2>
+<ol>
+<li>先にテストワールドを開きます。エディタで「接続コマンドをコピー」を押し、ゲームのチャットに貼り付けて実行します。宛先が自分のPC（<code>127.0.0.1</code>）であることを確認します。ゲームが確認を表示した場合は、ご自身で内容を確認して続けてください。コマンドは一時的なもので他人と共有しません。</li>
+<li>「通信は接続済み。ゲームを再開すると自動で再確認します。」が出たら、ゲームの一時停止を解除します。同じ通信で応答を再確認するため、コマンドを貼り直す必要はありません。送信や開始時に失敗したコードは再実行しません。ゲームを終了して接続が閉じた場合は、コマンドを新しくコピーします。</li>
+<li>「接続済み」になるまでは実行できません。接続しただけではコードは動きません。</li>
+<li>「マイクラで実行」を押し、送信が完了してからゲームに戻ります。ゲーム画面が手前に来ると開始します。「今すぐ開始」も選べます。チャットを閉じたこと自体は検知しません。</li>
+<li>「実行を停止」を押すと処理が止まり、接続は残ります。同じワールドなら、コードを書き換えてそのまま再実行できます。「切断」は接続そのものを終了します。実行中にゲームの応答が止まっても「実行を停止」を押せる場合は、停止を予約できます。ゲームが応答し、エディタに「停止済み・接続は維持」と出るまでは、停止が確認できていません。 状態の違いは <a href="API_REFERENCE.html#run-lifecycle">実行・停止・再実行のリファレンス</a> を参照してください。</li>
+</ol>
+<aside>ログの「ボタンから送信完了」と「開始要求からゲーム応答」は別の時間です。後者には実際にゲーム効果が見えるまでの全時間は含みません。</aside>
+<h2 id="starter">最初に試す2つのサンプル</h2>
+<ol>
+<li><strong>if・while入門：</strong>「サンプル → if・while入門」を選びます。<code>while</code> で1〜4を数え、<code>if</code> で偶数と奇数を分けます。「奇数: 1」「偶数: 2」「奇数: 3」「偶数: 4」「おわり」の順に表示されたら成功。次は <code>n &lt;= 4</code> の4を6に変えてみます。</li>
+<li><strong>小さな建築入門：</strong>平らな空き地で「サンプル → 小さな建築入門」を選びます。自分から南（Zの正方向）へ3ブロック離れた位置を基準に、3×3の輪と柱を合計12個の石レンガで作ります。空いていない場所は上書きしません。同じ接続のまま新規タブで <code>from pyworld import restore_blocks</code>、その次の行に <code>restore_blocks("starter-build")</code> と書いて実行すれば、残っている建築を戻せます。</li>
+</ol>
+<h2 id="edit">編集・補完・命令の検索</h2>
+<p>コード欄左に行番号、下にカーソルの行・列を表示します。見た目は「表示」でライト／ダークを切り替えできます。</p>
+<ul>
+<li>「新規」「開く」「サンプル」は別タブ。Ctrl+Tabで切り替え、Ctrl+Wで閉じます。●は未保存の変更、≡は開いているタブの一覧です。タブごとに編集履歴が残ります。</li>
+<li>未保存の変更はこのPCに下書きとして記録します。異常終了後は「復元」の付くタブに戻ります。元ファイルは上書きせず、保存先を改めて指定します。正常終了で「保存しない」を選んだものは復元しません。</li>
+<li>下の「問題」には、Pythonの構文、マイクラ用のチェック、接続・実行エラーを区別して表示します。行番号のある項目はダブルクリックで該当行へ。チェック後にコードが変わっていれば再チェックしてください。</li>
+<li><code>script_api("entity.tele</code> のように操作名を入力すると候補が出ます。操作が決まって <code>{</code> を書いたら、その操作の引数名も入力補完できます。Ctrl+F1でカーソル位置の命令についてAPIリファレンスを、命令一覧の「詳しい説明」で選択中の項目を開けます。</li>
+</ul>
+<p><kbd>Ctrl</kbd>+<kbd>F</kbd> でコードを検索、<kbd>F3</kbd>／<kbd>Shift</kbd>+<kbd>F3</kbd> で次／前の一致箇所へ移動。<kbd>Ctrl</kbd>+<kbd>S</kbd> で保存、<kbd>Ctrl</kbd>+<kbd>O</kbd> で開きます。<kbd>Enter</kbd> は前の行の字下げを引き継ぎ、<kbd>Tab</kbd>／<kbd>Shift</kbd>+<kbd>Tab</kbd> で字下げを増減します。補完候補が出ているときは <kbd>Tab</kbd>／<kbd>Enter</kbd> で候補の確定が優先されます。</p>
+<p>エディタ上部の「ドキュメント」からこのガイド、命令リファレンス、対応表を開けます。ガイドは <kbd>F1</kbd> でも開けます。</p>
+<ul>
+<li>色分けは予約語、数値、文字列、コメント、関数名、PyWorld命令を区別します。</li>
+<li>2文字から補完。<kbd>Ctrl</kbd>+<kbd>Space</kbd> で手動表示、<kbd>↑</kbd><kbd>↓</kbd> で選び、<kbd>Tab</kbd> または <kbd>Enter</kbd> で確定。<kbd>Esc</kbd> で閉じます。</li>
+<li><code>build_shape(</code> のように呼び出しを書くと、引数と用途がコード欄の下に出ます。名前付き引数の初期値もここで確認できます。</li>
+<li>「マイクラ命令一覧」で <code>ブロック</code>、<code>weather</code>、<code>entity.movement</code> などを検索し、「コードに挿入」を押します。挿入した形に必要な引数を足してください。</li>
+<li>「普通のPython」はローカルのPythonで実行します。ゲーム専用の <code>pyworld</code> は使えません。ゲーム実行はPythonの部分集合で、一般のライブラリ import や <code>input()</code> には対応しません。</li>
+</ul>
+<pre>from pyworld import chat
+chat("接続できました")</pre>
+<p>上のコードでチャット表示を確認したら、<code>world.time_of_day</code> や <code>entity.movement</code> の戻り値を条件分岐に使えます。引数・権限の範囲は <a href="API_REFERENCE.html">命令リファレンス</a> と <a href="CAPABILITY_MATRIX.md">対応表</a> を参照してください。</p>
+<section class="learn" aria-labelledby="learn">
+<h2 id="learn">コードを書く：白紙からミニゲームまで</h2>
+<p>各章は「何を作るか → コード → 確認 → 1か所変える」の順。<b>各コード欄は独立しています。</b> アプリの「新規」で前のコードと入れ替え、指定の実行ボタンを押します。下の順で進めると、最後のゲームが何でできているか追えます。</p>
+<dl><dt>普通のPython</dt><dd><code>print()</code> は下の出力欄へ、<code>input()</code> は下の入力欄から。Minecraftには何も送らない。</dd>
+<dt>マイクラで実行</dt><dd><code>from pyworld import ...</code> でゲーム用命令を使い、<code>chat()</code> はゲーム内チャットへ。普通のPython用の <code>print()</code> や <code>input()</code> は使わない。</dd></dl>
+<nav aria-label="学習の目次"><a href="#python">普通のPython</a> ｜ <a href="#first">最初のゲームコード</a> ｜ <a href="#coords">座標と建築</a> ｜ <a href="#event">イベントと状態</a> ｜ <a href="#commands">コマンドとScript API</a> ｜ <a href="#project">ミニゲームを作る</a> ｜ <a href="#patterns">設計・デバッグ</a></nav>
+
+<h3 id="python">普通のPython：入力を数値にして、足し算と判定をする</h3>
+<p><b>普通のPython → Python実行</b>。<code>input()</code> の返り値は文字列なので、空白で区切った要素を1つずつ <code>int()</code> で整数にします。<code>for</code> は点数を1つずつ取り出す、<code>if</code> は合計を判定する部分です。ここでは空白区切りの整数を入力してください。</p>
+<pre data-lab="python-score" data-mode="local"><code>raw = input(&quot;点数を空白で区切って入力: &quot;)
+scores = []
+for part in raw.split():
+    scores.append(int(part))
+
+total = sum(scores)
+if total &gt;= 10:
+    result = &quot;合格&quot;
+else:
+    result = &quot;もう一度&quot;
+
+print(f&quot;{len(scores)}件、合計{total}点: {result}&quot;)
+</code></pre>
+
+<p><b>確認：</b>下の入力欄に <code>3 4 5</code> を送ると <samp>3件、合計12点: 合格</samp>。<code>1 2</code> なら <samp>2件、合計3点: もう一度</samp>。<b>改造：</b>合格の境目を15に変えて前者が不合格になることを確かめます。文字を混ぜると <code>ValueError</code> が出るので、慣れたら <code>try/except</code> で入力エラーを扱ってみます。</p>
+
+<h3 id="first">マイクラで実行：変数・関数・繰り返しをチャットで確かめる</h3>
+<p><b>マイクラで実行</b>。ワールドへ接続済みになってから送信します。<code>def</code> の下は関数を定義しているだけで、最後の行で呼び出して初めて動きます。<code>range(start, stop, step)</code> の終点は含まれません。</p>
+<pre data-lab="countdown" data-mode="game"><code>from pyworld import chat, wait
+
+def countdown(start):
+    for number in range(start, 0, -1):
+        chat(f&quot;あと {number}&quot;)
+        wait(0.5)
+    chat(&quot;スタート&quot;)
+
+countdown(3)
+</code></pre>
+
+<p><b>確認：</b>ゲームのチャットに <samp>あと 3 → あと 2 → あと 1 → スタート</samp> の順で出ます。<b>改造：</b>最後を <code>countdown(5)</code> にして、関数本体を変えずに回数が変わることを確認します。<code>wait()</code> はゲーム側の待ち時間で、接続・転送に要する時間とは別です。</p>
+
+<h3 id="coords">建築：X・Y・Zで位置を決め、作ってから戻す</h3>
+<p>座標は <code>[x, y, z]</code>。+Xは東、+Yは上、+Zは南。<b>相対座標は向いている方向ではなくワールドの軸を基準</b>にします。<code>relative</code> は自分の位置からの差、<code>absolute</code> はワールドの座標です。まず平らなテストワールドで、南に空きがある場所に立ってください。</p>
+<pre data-lab="build-line" data-mode="game"><code>from pyworld import build_shape, chat, remember_blocks
+
+remember_blocks(&quot;practice-line&quot;)
+build_shape(
+    &quot;line&quot;, &quot;minecraft:stone_bricks&quot;,
+    [0, 0, 3], [4, 0, 3],
+    coordinates=&quot;relative&quot;,
+    replace=False
+)
+chat(&quot;石レンガを5個並べました&quot;)
+</code></pre>
+
+<p><b>確認：</b>南に3ブロック離れたところから東へ石レンガ5個。建築命令は既定で対象マスを置き換えます。この例は replace=False で既存ブロックを保護します。両端を含むのでXが0〜4です。<b>改造：</b>終点を <code>[4, 2, 3]</code> にするとY方向にも上がる斜めの線になります。改造して再実行する前に、次のコードで片付けます。</p>
+<pre data-lab="build-undo" data-mode="game"><code>from pyworld import chat, list_builds, restore_blocks
+
+if &quot;practice-line&quot; in list_builds():
+    skipped = restore_blocks(&quot;practice-line&quot;)
+    chat(f&quot;元に戻せなかった位置: {skipped}&quot;)
+else:
+    chat(&quot;この接続には記録がありません&quot;)
+</code></pre>
+
+<p><b>確認：</b><samp>元に戻せなかった位置: 0</samp> と出て石レンガが消えます。接続を切ると記録は失われます。既存ブロックを置き換える <code>replace=True</code> や、向きのあるブロック、アイテム入りのコンテナは最初の練習では使いません。</p>
+
+<h3 id="event">イベント：雪玉を使った回数を覚える</h3>
+<p>ゲーム中の操作で呼ばれる関数には <code>@on_event(...)</code> を付けます。<code>STATE</code> は実行中の状態を共有する辞書。エディタの実行ボタンはイベント登録を始めますが、下の関数は雪玉を投げるまで動きません。イベント時点のアイテムなどは <code>event_data()</code> で読み取れます。</p>
+<pre data-lab="snowball" data-mode="game"><code>from pyworld import chat, event_data, give_item, on_event, title
+
+STATE = {&quot;throws&quot;: 0}
+
+give_item(&quot;minecraft:snowball&quot;, 3)
+chat(&quot;手に持って雪玉を投げてください&quot;)
+
+@on_event(&quot;item_use&quot;, item=&quot;minecraft:snowball&quot;)
+def count_throw():
+    STATE[&quot;throws&quot;] += 1
+    data = event_data()
+    number = STATE[&quot;throws&quot;]
+    chat(f&quot;{data[&#x27;item&#x27;]}: {number}回目&quot;)
+    if number == 3:
+        title(&quot;目標達成&quot;)
+</code></pre>
+
+<p><b>確認：</b>雪玉を投げると1、2、3回目。3回目だけ画面中央に「目標達成」。別のアイテムは数えません。<b>改造：</b>目標を <code>GOAL = 5</code> として先頭で定義し、配る個数と判定を両方 <code>GOAL</code> に置き換えれば、変更する場所が1つになります。<code>STATE</code> は停止・再実行で初期化され、ゲームをまたいで保存する用途とは別です。</p>
+
+<h3 id="commands">ゲームコマンドとScript APIは、何を返すかで使い分ける</h3>
+<p><code>run_command()</code> は統合版コマンドを渡す入口。戻り値は成功数で、ゲームが拒否すればエラーになります。<code>try_command()</code> なら有効なコマンドの失敗を辞書で受け取って分岐できます（命令名やPyWorld自身の検査・上限に引っかかったときは通常のエラー）。<code>script_api()</code> は座標や時刻などをPythonから読める値で受け取ります。コマンドのチャット出力全文を受け取れるわけではありません。</p>
+<pre data-lab="command-and-api" data-mode="game"><code>from pyworld import chat, script_api, try_command
+
+status = try_command(&quot;title @s actionbar PyWorld command OK&quot;)
+if status[&quot;ok&quot;]:
+    chat(f&quot;成功数: {status[&#x27;count&#x27;]}&quot;)
+else:
+    chat(f&quot;ゲームの応答: {status[&#x27;error&#x27;]}&quot;)
+
+ticks = script_api(&quot;world.time_of_day&quot;)
+chat(f&quot;ワールド時刻: {ticks} tick&quot;)
+</code></pre>
+
+<p><b>確認：</b>ホットバーの上に応答が出て、ゲームのチャットに成功数と時刻が出ます。時刻は読み取るだけです。<b>改造：</b>コマンド文字列を <code>testfor @e[type=minecraft:sheep,r=8]</code> に変えて、半径8以内にヒツジがいる場所といない場所で <code>ok</code> の分岐を見ます。命令の引数表は <a href="API_REFERENCE.html">命令リファレンス</a> にあります。</p>
+
+<h3 id="scoreboard">マイクラ本体に得点を記録する</h3>
+<p><a href="API_REFERENCE.html#api-scoreboard.create">scoreboard.create</a> で目的を作成し、scoreboard.add で得点を加算します。IDの例は <code>pyw_race</code>。値は接続中のプレイヤーに紐づき、スクリプトを停止・再実行しても残ります。<code>get_score</code> などの実行内得点とは別です。画面に表示したいときだけ Minecraft の <code>/scoreboard objectives setdisplay sidebar pyw_race</code> を使います。</p>
+<h3 id="inventory">持ち物を条件にする</h3>
+<p>0.4.3では <code>script_api("player.consume_item", {"type": "minecraft:apple", "count": 3})</code> が使えます。戻り値 <code>result["ok"]</code> が True のときだけ、鍵を開けるなど次の処理を行います。2個しかない場合は何も減りません。この操作は防具とオフハンドを対象にしません。</p>
+<h3 id="project">完成課題：石レンガを3個壊すミニゲーム</h3>
+<p><b>設計：</b>①開始時の足元を覚える ②一時的にコースを作る ③イベントがコース内の対象かチェック ④残数を更新して勝利を表示。<code>event_data()</code> の座標はすでにワールド座標なので、スタート時に保存したワールド座標と比較します。平地の空き地で、ブロックを壊せるゲームモードで試します。</p>
+<pre data-lab="brick-challenge" data-mode="game"><code>from pyworld import (
+    build_shape, chat, event_data, get_dimension, get_position,
+    on_event, remember_blocks, title
+)
+
+MATERIAL = &quot;minecraft:stone_bricks&quot;
+GOAL = 3
+NAME = &quot;brick-challenge&quot;
+x, y, z = get_position()
+# ブロック座標は負の座標でも切り捨て（-0.5 → -1）。
+x, y, z = x // 1, y // 1, z // 1
+STATE = {&quot;left&quot;: GOAL, &quot;done&quot;: False, &quot;seen&quot;: {}}
+DIMENSION = get_dimension()
+remember_blocks(NAME)
+build_shape(&quot;line&quot;, MATERIAL, [0, 0, 3], [GOAL - 1, 0, 3])
+chat(f&quot;石レンガを {GOAL} 個壊してください&quot;)
+
+@on_event(&quot;break&quot;, block=&quot;minecraft:stone_bricks&quot;)
+def score():
+    data = event_data()
+    bx, by, bz = data[&quot;position&quot;]
+    if STATE[&quot;done&quot;] or data[&quot;dimension&quot;] != DIMENSION:
+        return
+    if by != y or bz != z + 3 or bx &lt; x or bx &gt;= x + GOAL:
+        return
+    # 同じ位置に置き直して再度壊しても、得点は1回だけ。
+    key = str(bx)
+    if STATE[&quot;seen&quot;].get(key, False):
+        return
+    STATE[&quot;seen&quot;][key] = True
+    STATE[&quot;left&quot;] -= 1
+    if STATE[&quot;left&quot;] == 0:
+        STATE[&quot;done&quot;] = True
+        title(&quot;クリア！&quot;)
+    else:
+        chat(f&quot;残り {STATE[&#x27;left&#x27;]} 個&quot;)
+</code></pre>
+
+<p><b>確認：</b>コース外の同じ石レンガでは点が入らない。コース内の異なる3か所だけで <samp>残り 2 個 → 残り 1 個 → クリア！</samp>。同じ位置を壊し直しても減らない。<b>改造：</b><code>GOAL = 5</code> に変えると設置範囲・完成条件も連動します。</p>
+<p><b>片付けと再挑戦：</b>全部壊して空地に戻ったときは再実行前に、必要なら <code>restore_blocks("brick-challenge")</code> でまだ壊していない箇所だけを戻します。<code>restore_blocks()</code> は建築後に人が変更した箇所を残すため、すでに壊した位置の記録が残ります。再挑戦を繰り返す場合はテストワールドを作り直すか、片付けを確認して一度切断・再接続し、記録をリセットしてから再実行してください。本番ワールドの復元機能ではありません。</p>
+
+<h3 id="patterns">自作するときの設計とデバッグ</h3>
+<table><thead><tr><th scope="col">やりたいこと</th><th scope="col">組み立て方</th></tr></thead><tbody>
+<tr><td>指定エリアに入ると発動</td><td><code>watch_region()</code> で登録し、<code>enter_region</code> を受け取る。入っている間ずっと繰り返したい場合とは分ける。</td></tr>
+<tr><td>制限時間のあるゲーム</td><td><code>game_tick()</code> を開始時に保存し、<code>interval</code> で差を比較。20 tickが目安1秒。ゲームが止まっている間の実時間とは別。</td></tr>
+<tr><td>建物・像を何パターンか作る</td><td><code>build_shape()</code> を重ねるか、<code>build_blueprint()</code> に1層ずつ文字列を渡す。<a href="GAME_AND_BUILD.md">形・設計図と回転の詳説</a>。</td></tr>
+<tr><td>場所と体力で反応を変える</td><td><code>get_position()</code> や <code>player_health()</code> の値を、まず <code>chat()</code> で確認してから <code>if</code> を書く。</td></tr>
+<tr><td>再接続後も記録を残す</td><td>実行中だけなら辞書。再起動をまたぐなら <code>world.set_data</code> や <code>player.set_data</code> を <code>script_api()</code> で利用。</td></tr></tbody></table>
+<p><b>エラーの切り分け：</b>「構文チェック」が通るのに送信前で止まるなら、一般Pythonの構文でもPyWorldの部分集合では未対応の可能性があります。送信後のエラーはエディタの行番号とマイクラのチャットを合わせて見ます。出力がおかしいときは、受け取ったイベントの値、条件の手前の値、更新後の値を1つずつ表示します。<code>Ctrl+L</code> で行番号へ移動できます。</p>
+<p><b>実装の流れ：</b>エディタのコンパイラがPythonの構文木を読み、対応する操作だけをデータに変換します。ゲーム実行ではPythonのソースをWindows上で実行しません。そのデータをローカルのブリッジからパックに送り、準備確認の後にゲーム側がイベント・命令・Script APIを実行します。「普通のPython」だけは、手元のPythonでソースを実際に実行する別機能です。</p>
+<p><b>次に調べる：</b> <a href="API_REFERENCE.html">対応するコマンド・Script APIの引数と返り値</a> ／ <a href="CAPABILITY_MATRIX.md">対応範囲と実機で未検証の項目</a>。サンプルを動かせることと全コマンドが実機で動くことは分けて考えてください。</p>
+</section>
+<h2 id="errors">困ったとき</h2>
+<dl>
+<dt>接続待ちのまま</dt><dd>同じPCでゲームが動いているか、指定の実行パックが有効か確認します。コピーから3分以上過ぎたらコピーし直します。コマンド自体がゲームで使えない場合は、表示されたエラーを確認します。</dd>
+<dt>コードのエラー</dt><dd>「構文チェック」は実行せずに文法だけ検査します。「マイクラで実行」はゲーム用の構文・命令も検査します。行番号が分かると該当行を色で示します。<kbd>Ctrl</kbd>+<kbd>L</kbd> で指定行にも移動できます。</dd>
+<dt>接続済みなのにマイクラで失敗する</dt><dd>エディタで「送信」「開始」「ゲーム実行」のどこで止まったかを確認します。0.4.2ではゲーム内エラーの行番号がエディタにも戻ります。命令名と詳細はゲームのチャットに出ます。前回送った内容を編集中なら誤って別の箇所へ飛ばないよう自動移動しません。</dd>
+<dt>停止したのに建築が残る</dt><dd>「実行を停止」は以後の処理を止めるだけです。既に起きた変更は戻りません。必要なら同じ接続中に記録済みのものを <code>restore_blocks()</code> で戻すか、テストワールドをコピーから戻してください。</dd>
+</dl>
+<h2 id="verify">更新後の実機確認</h2>
+<p>専用ワールドで「接続しただけでは動かない」「実行でチャットに出る」「停止後も接続済み」「同じ接続で再実行できる」の順に確認します。意図的な未対応コマンドで、チャット詳細とエディタの行番号が一致することも確認できます。実機のゲームバージョン・パック番号・送信時間・ゲーム画面で見えた結果を記録すると、PC間で比較できます。</p>
+<section id="extra"><h2>おまけ（試験機能）</h2>
+<p>基本の学習・建築には不要です。マルチは同じワールドでの試用向けで、エディタの実行接続は一度に1人のみ。プレイヤー操作イベントは接続者が対象です。複数人の実機動作は未確認で、ゲストからの実行・Realms・専用サーバーは保証外です。</p></section>
+<section id="local-llm"><h3>ローカルLLMでコードを修正する（試験機能）</h3>
+<p>模擬APIで検証済みです。実モデルごとの動作は未確認です。</p>
+<ol><li>使用するローカルLLMのOpenAI互換APIを起動します。同じマシンなら <code>127.0.0.1</code>、LAN上の別マシンならそのローカルIPとAPIのポートを使います。別マシンの場合は、信頼できるLANで使い、サーバー側でLAN接続も有効にしてください。</li>
+<li>エディタ下部の「ローカルLLM」でIPとポートを入力し「モデルを取得」。API側で認証が必須ならトークンを入力します。取得できたIPは接続先の履歴に残り、選び直すだけでモデル一覧を再取得します。トークンは保存しません。</li>
+<li>この機能はHTTP接続です。別PCへ送るときは、コードと入力したAPIトークンは通信経路上で暗号化されません。共有Wi-Fiや公開ネットワークでは使わず、自分で管理しているサーバーだけへ送ってください。機密コードやAPIキーを含むコードは送らないでください。</li>
+<li>「マイクラ用」または「普通のPython」を選択。「やりたいこと」に「チェックポイントレースを作って」などと入力して「AIに頼む」を押します。空のタブなら新規コードのプレビュー、既存コードがあれば変更の差分が出ます。「コードに反映」でタブに入ります。「依頼例」は入力欄に例文を入れるだけで、自動送信はしません。「自動修正」は現在のタブを診断し、チェックに通った修正だけをそのタブに反映します。</li></ol>
+<p>コードは依頼時だけ入力した接続先に送ります。空のタブからの依頼では、ほかのタブやサンプルのコードは送りません。変更後は Ctrl+Z で戻せます。保存・実行は自動では行いません。モデルには実際の対応構文と、依頼に関連する関数・イベントの引数や戻り値を渡します。チェック不合格なら行や理由をモデルに返して再試行し、それでも通らない場合は未反映のコードと理由を表示します。ゲーム内の実行時エラーは自動診断の対象外です。症状を「やりたいこと」に書いて「AIに頼む」を使ってください。</p></section>
+</html>

@@ -1,0 +1,37 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "PyWorld Bridge Independent",
+    "description": "Unofficial local test pack. Not associated with Mojang or Microsoft.",
+    "uuid": "74c568b7-ae8f-4d21-bd59-1ac98e425944",
+    "version": [
+      0,
+      4,
+      7
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      90
+    ]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "813dbb0a-8b54-45bb-a68c-2ba9a108d592",
+      "entry": "scripts/main.js",
+      "version": [
+        0,
+        4,
+        7
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.0.0"
+    }
+  ]
+}

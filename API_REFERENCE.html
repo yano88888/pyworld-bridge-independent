@@ -1,0 +1,1345 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PyWorld Bridge APIリファレンス</title>
+<style>
+:root{color-scheme:light} body{font:16px/1.65 system-ui,sans-serif;color:#17212c;background:#fff;max-width:1050px;margin:auto;padding:24px 18px} a{color:#124c85} h1,h2,h3,h4{line-height:1.3} h1,h2{color:#17344d}
+h3{margin:0 0 .65rem} h3 a{text-decoration:none} h4,dt{font-weight:650;margin:12px 0 3px} dd{margin:0 0 6px}
+code,pre{font-family:Consolas,monospace} pre{overflow:auto;padding:10px 14px;border-radius:4px;background:#f2f5f8} .signature{background:#eaf1f7;margin:0 0 8px} .note{padding:.55rem .8rem;border-left:3px solid #8a641f;background:#fff8eb}
+.index{list-style:none;margin:0;padding:0}.index li{padding:7px 0;border-bottom:1px solid #e3e9ef}.index div{display:flex;gap:4px 10px;flex-wrap:wrap}.entry{border:1px solid #d6dfe8;border-radius:6px;margin:12px 0 16px;padding:16px} ul{margin:0;padding-left:20px} [hidden]{display:none!important} .search{position:sticky;top:0;background:white;padding:8px 0 12px;border-bottom:1px solid #d6dfe8;z-index:1}.search input{font:inherit;display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:8px}.entry,h2{scroll-margin-top:105px} .entry:target{outline:2px solid #3378b0} a:focus-visible,input:focus-visible{outline:2px solid #255d91;outline-offset:2px}
+</style></head><body><main>
+<h1>PyWorld Bridge APIリファレンス</h1>
+<p><strong>Minecraftの非公式ツールです。Mojang・Microsoftによる承認・提携はありません。</strong> 配布者：yano88888。 製品に関する連絡・不具合報告：<a href="https://github.com/yano88888/pyworld-bridge-independent/issues">GitHub Issues</a>（公開）。</p>
+<p>独立版パック0.4.7。これは書き方の講座ではなく、マイクラ実行用の関数・引数・返り値を調べる辞書です。<a href="USER_GUIDE.html">開発ガイドに戻る</a></p>
+<section id="run-lifecycle" aria-labelledby="run-lifecycle-title">
+<h2 id="run-lifecycle-title">実行・停止・再実行</h2>
+<p>この節はエディタの操作の説明です。Pythonから停止や再接続を呼び出す関数ではありません。</p>
+<dl>
+<dt>送信済み・開始待ち</dt><dd>コードを送っただけでは、ゲーム内の処理はまだ始まりません。マイクラに戻るか、「今すぐ開始」を押すと開始します。</dd>
+<dt>待機中（wait）／イベント待ち／完了</dt><dd>0.4.7パックでは <code>wait()</code> の待機と、登録済みイベントの待受を区別します。待受もなく処理が終わると「完了・接続は維持」と表示します。短い状態は表示されないことがあります。ゲーム側の応答が途切れた場合は、コードの待機とは別に案内します。</dd>
+<dt>実行エラー</dt><dd>行と原因の種類をエディタの「問題」欄に表示します。ゲーム側のメッセージ全文はマイクラのチャットで確認します。</dd>
+<dt>実行を停止</dt><dd>実行中の処理や登録したイベントを止め、接続は残します。応答待ち中にボタンが有効なら停止を予約できます。ゲームが応答し、「停止済み・接続は維持」と出るまでは停止確認前です。通信が復帰しても、失敗した送信や開始を自動でやり直しません。</dd>
+<dt>同じ接続で再実行</dt><dd>停止確認後、エディタでコードを書き換え、「マイクラで実行」で送り直します。前回のPython変数・一時スコア・イベント登録は引き継ぎません。すでに置いたブロックやワールドのスコアボードは停止だけでは元に戻りません。</dd>
+</dl>
+<p><a href="USER_GUIDE.html#run">操作順を開発ガイドで見る</a></p>
+</section>
+<div class="search"><label for="filter">名前や用途で検索</label><input id="filter" type="search" placeholder="例: build_shape、名札、world、ブロック"><small id="matches" aria-live="polite"></small></div>
+<p><b>共通の読み方：</b>「=」に続く値は初期値。座標は [X, Y, Z] で <code>relative</code> が自分の位置基準、<code>absolute</code> がワールド基準。建築範囲は必要なチャンクが読み込まれていなければ変更しませんが、実行中に状態が変わると部分的に残る場合があります。</p>
+<p><b>エンティティ：</b>辞書の基本形は <code>{"id": str, "type": str, "position": [x,y,z], "dimension": str}</code>。対象省略可の操作は id=None が自分。同じ次元の非プレイヤーをIDで指定できます。保存キーは半角英数字と <code>_.:-</code> の1〜48文字。</p>
+<p><b>動作条件：</b>ゲームの版・権限・パックに依存します。ゲーム内で使う例は専用のテストワールドで。実機で全項目の動作を保証するものではありません。</p>
+<details open><summary>カテゴリ別の索引</summary><ul id="index" class="index"><li><b><a href="#fn-section-1">表示・時間</a></b><div><a href="#fn-chat"><code>chat</code></a> <a href="#fn-title"><code>title</code></a> <a href="#fn-wait"><code>wait</code></a> <a href="#fn-set_actionbar"><code>set_actionbar</code></a> <a href="#fn-set_subtitle"><code>set_subtitle</code></a> <a href="#fn-play_sound"><code>play_sound</code></a> <a href="#fn-get_time"><code>get_time</code></a> <a href="#fn-set_time"><code>set_time</code></a> <a href="#fn-set_weather"><code>set_weather</code></a> <a href="#fn-game_tick"><code>game_tick</code></a></div></li><li><b><a href="#fn-section-2">建築・移動・検知</a></b><div><a href="#fn-place_block"><code>place_block</code></a> <a href="#fn-fill_blocks"><code>fill_blocks</code></a> <a href="#fn-build_shape"><code>build_shape</code></a> <a href="#fn-build_blueprint"><code>build_blueprint</code></a> <a href="#fn-remember_blocks"><code>remember_blocks</code></a> <a href="#fn-restore_blocks"><code>restore_blocks</code></a> <a href="#fn-list_builds"><code>list_builds</code></a> <a href="#fn-teleport"><code>teleport</code></a> <a href="#fn-spawn_mob"><code>spawn_mob</code></a> <a href="#fn-get_position"><code>get_position</code></a> <a href="#fn-get_dimension"><code>get_dimension</code></a> <a href="#fn-block_at"><code>block_at</code></a> <a href="#fn-count_mobs"><code>count_mobs</code></a> <a href="#fn-in_region"><code>in_region</code></a> <a href="#fn-watch_region"><code>watch_region</code></a> <a href="#fn-unwatch_region"><code>unwatch_region</code></a> <a href="#fn-list_regions"><code>list_regions</code></a></div></li><li><b><a href="#fn-section-3">プレイヤー・アイテム・得点</a></b><div><a href="#fn-player_name"><code>player_name</code></a> <a href="#fn-player_health"><code>player_health</code></a> <a href="#fn-player_x"><code>player_x</code></a> <a href="#fn-player_y"><code>player_y</code></a> <a href="#fn-player_z"><code>player_z</code></a> <a href="#fn-is_sneaking"><code>is_sneaking</code></a> <a href="#fn-give_item"><code>give_item</code></a> <a href="#fn-item_count"><code>item_count</code></a> <a href="#fn-set_health"><code>set_health</code></a> <a href="#fn-heal"><code>heal</code></a> <a href="#fn-apply_effect"><code>apply_effect</code></a> <a href="#fn-clear_effect"><code>clear_effect</code></a> <a href="#fn-add_experience"><code>add_experience</code></a> <a href="#fn-add_tag"><code>add_tag</code></a> <a href="#fn-remove_tag"><code>remove_tag</code></a> <a href="#fn-has_tag"><code>has_tag</code></a> <a href="#fn-set_score"><code>set_score</code></a> <a href="#fn-add_score"><code>add_score</code></a> <a href="#fn-get_score"><code>get_score</code></a> <a href="#fn-reset_score"><code>reset_score</code></a></div></li><li><b><a href="#fn-section-4">設定・イベント・外部API</a></b><div><a href="#fn-set_game_mode"><code>set_game_mode</code></a> <a href="#fn-set_difficulty"><code>set_difficulty</code></a> <a href="#fn-set_game_rule"><code>set_game_rule</code></a> <a href="#fn-on_event"><code>on_event</code></a> <a href="#fn-event_data"><code>event_data</code></a> <a href="#fn-run_command"><code>run_command</code></a> <a href="#fn-try_command"><code>try_command</code></a> <a href="#fn-command_names"><code>command_names</code></a> <a href="#fn-script_api"><code>script_api</code></a> <a href="#fn-script_api_names"><code>script_api_names</code></a></div></li><li><b><a href="#fn-section-5">ゲーム側のPython組み込み</a></b><div><a href="#fn-str"><code>str</code></a> <a href="#fn-int"><code>int</code></a> <a href="#fn-float"><code>float</code></a> <a href="#fn-bool"><code>bool</code></a> <a href="#fn-len"><code>len</code></a> <a href="#fn-abs"><code>abs</code></a> <a href="#fn-min"><code>min</code></a> <a href="#fn-max"><code>max</code></a> <a href="#fn-round"><code>round</code></a> <a href="#fn-range"><code>range</code></a> <a href="#fn-sum"><code>sum</code></a> <a href="#fn-enumerate"><code>enumerate</code></a> <a href="#fn-sorted"><code>sorted</code></a> <a href="#fn-random_int"><code>random_int</code></a></div></li><li><b><a href="#api-section-1">world</a></b><div><a href="#api-world.players"><code>world.players</code></a> <a href="#api-world.absolute_time"><code>world.absolute_time</code></a> <a href="#api-world.set_absolute_time"><code>world.set_absolute_time</code></a> <a href="#api-world.day"><code>world.day</code></a> <a href="#api-world.time_of_day"><code>world.time_of_day</code></a> <a href="#api-world.set_time_of_day"><code>world.set_time_of_day</code></a> <a href="#api-world.weather"><code>world.weather</code></a> <a href="#api-world.get_data"><code>world.get_data</code></a> <a href="#api-world.set_data"><code>world.set_data</code></a> <a href="#api-world.particle"><code>world.particle</code></a> <a href="#api-world.drop_item"><code>world.drop_item</code></a></div></li><li><b><a href="#api-section-2">player</a></b><div><a href="#api-player.get_data"><code>player.get_data</code></a> <a href="#api-player.set_data"><code>player.set_data</code></a> <a href="#api-player.block_hit"><code>player.block_hit</code></a> <a href="#api-player.entity_hits"><code>player.entity_hits</code></a> <a href="#api-player.inventory"><code>player.inventory</code></a> <a href="#api-player.inventory_slot"><code>player.inventory_slot</code></a> <a href="#api-player.selected_slot"><code>player.selected_slot</code></a> <a href="#api-player.set_selected_slot"><code>player.set_selected_slot</code></a> <a href="#api-player.equipment"><code>player.equipment</code></a> <a href="#api-player.equipment_slot"><code>player.equipment_slot</code></a> <a href="#api-player.set_equipment_slot"><code>player.set_equipment_slot</code></a> <a href="#api-player.set_inventory_slot"><code>player.set_inventory_slot</code></a> <a href="#api-player.has_item"><code>player.has_item</code></a> <a href="#api-player.consume_item"><code>player.consume_item</code></a></div></li><li><b><a href="#api-section-3">entity</a></b><div><a href="#api-entity.query"><code>entity.query</code></a> <a href="#api-entity.spawn"><code>entity.spawn</code></a> <a href="#api-entity.read"><code>entity.read</code></a> <a href="#api-entity.velocity"><code>entity.velocity</code></a> <a href="#api-entity.rotation"><code>entity.rotation</code></a> <a href="#api-entity.view"><code>entity.view</code></a> <a href="#api-entity.effects"><code>entity.effects</code></a> <a href="#api-entity.tags"><code>entity.tags</code></a> <a href="#api-entity.add_tag"><code>entity.add_tag</code></a> <a href="#api-entity.remove_tag"><code>entity.remove_tag</code></a> <a href="#api-entity.impulse"><code>entity.impulse</code></a> <a href="#api-entity.clear_velocity"><code>entity.clear_velocity</code></a> <a href="#api-entity.damage"><code>entity.damage</code></a> <a href="#api-entity.remove"><code>entity.remove</code></a> <a href="#api-entity.trigger_event"><code>entity.trigger_event</code></a> <a href="#api-entity.teleport"><code>entity.teleport</code></a> <a href="#api-entity.movement"><code>entity.movement</code></a> <a href="#api-entity.name_tag"><code>entity.name_tag</code></a> <a href="#api-entity.set_name_tag"><code>entity.set_name_tag</code></a></div></li><li><b><a href="#api-section-4">block</a></b><div><a href="#api-block.read"><code>block.read</code></a> <a href="#api-block.set"><code>block.set</code></a></div></li><li><b><a href="#api-section-5">scoreboard</a></b><div><a href="#api-scoreboard.create"><code>scoreboard.create</code></a> <a href="#api-scoreboard.get"><code>scoreboard.get</code></a> <a href="#api-scoreboard.set"><code>scoreboard.set</code></a> <a href="#api-scoreboard.add"><code>scoreboard.add</code></a></div></li><li><b><a href="#ev-section-1">ゲームイベント</a></b><div><a href="#ev-run"><code>run</code></a> <a href="#ev-run_join"><code>run_join</code></a> <a href="#ev-join"><code>join</code></a> <a href="#ev-respawn"><code>respawn</code></a> <a href="#ev-break"><code>break</code></a> <a href="#ev-place"><code>place</code></a> <a href="#ev-interact_block"><code>interact_block</code></a> <a href="#ev-interval"><code>interval</code></a> <a href="#ev-kill"><code>kill</code></a> <a href="#ev-mob_kill"><code>mob_kill</code></a> <a href="#ev-hurt"><code>hurt</code></a> <a href="#ev-item_use"><code>item_use</code></a> <a href="#ev-button"><code>button</code></a> <a href="#ev-enter_region"><code>enter_region</code></a> <a href="#ev-leave_region"><code>leave_region</code></a> <a href="#ev-interact_entity"><code>interact_entity</code></a> <a href="#ev-dimension_change"><code>dimension_change</code></a> <a href="#ev-script_event"><code>script_event</code></a></div></li></ul></details><section class="reference-group" aria-label="表示・時間"><h2 id="fn-section-1">表示・時間</h2><article id="fn-chat" data-topic class="entry">
+<h3><a href="#fn-chat">chat</a></h3>
+<pre class="signature"><code>chat(text)</code></pre>
+<p>自分のチャットに文字を表示</p>
+<dl><dt>引数</dt><dd><ul><li>text: str（最大1000文字）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import chat
+
+chat(&quot;準備完了&quot;)</code></pre>
+
+</article><article id="fn-title" data-topic class="entry">
+<h3><a href="#fn-title">title</a></h3>
+<pre class="signature"><code>title(text)</code></pre>
+<p>画面中央にタイトルを表示</p>
+<dl><dt>引数</dt><dd><ul><li>text: str（最大1000文字）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import title
+
+title(&quot;ゴール！&quot;)</code></pre>
+
+</article><article id="fn-wait" data-topic class="entry">
+<h3><a href="#fn-wait">wait</a></h3>
+<pre class="signature"><code>wait(seconds)</code></pre>
+<p>指定した秒数だけ待機</p>
+<dl><dt>引数</dt><dd><ul><li>seconds: float（0〜3600）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import wait
+
+wait(0.5)</code></pre>
+<p class="note">ゲームのtickで待ちます。待機後に次の行へ進みます。</p>
+</article><article id="fn-set_actionbar" data-topic class="entry">
+<h3><a href="#fn-set_actionbar">set_actionbar</a></h3>
+<pre class="signature"><code>set_actionbar(text)</code></pre>
+<p>ホットバーの上に文字を表示</p>
+<dl><dt>引数</dt><dd><ul><li>text: str（最大1000文字）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import set_actionbar
+
+set_actionbar(&quot;残り3個&quot;)</code></pre>
+
+</article><article id="fn-set_subtitle" data-topic class="entry">
+<h3><a href="#fn-set_subtitle">set_subtitle</a></h3>
+<pre class="signature"><code>set_subtitle(text)</code></pre>
+<p>タイトルの補足を更新</p>
+<dl><dt>引数</dt><dd><ul><li>text: str（最大1000文字）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import set_subtitle
+
+set_subtitle(&quot;次のステージ&quot;)</code></pre>
+
+</article><article id="fn-play_sound" data-topic class="entry">
+<h3><a href="#fn-play_sound">play_sound</a></h3>
+<pre class="signature"><code>play_sound(sound, volume=1, pitch=1)</code></pre>
+<p>ゲーム内サウンドIDを指定</p>
+<dl><dt>引数</dt><dd><ul><li>sound: str（ゲーム内効果音ID）</li><li>volume: float = 1（0〜4）</li><li>pitch: float = 1（0.1〜4）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import play_sound
+
+play_sound(&quot;random.click&quot;, volume=0.5)</code></pre>
+
+</article><article id="fn-get_time" data-topic class="entry">
+<h3><a href="#fn-get_time">get_time</a></h3>
+<pre class="signature"><code>get_time()</code></pre>
+<p>時刻を取得</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>int：その日の時刻（tick）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import get_time
+
+ticks = get_time()</code></pre>
+
+</article><article id="fn-set_time" data-topic class="entry">
+<h3><a href="#fn-set_time">set_time</a></h3>
+<pre class="signature"><code>set_time(ticks)</code></pre>
+<p>時刻を0〜23999 tickで設定</p>
+<dl><dt>引数</dt><dd><ul><li>ticks: int（0〜23999）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import set_time
+
+set_time(6000)</code></pre>
+
+</article><article id="fn-set_weather" data-topic class="entry">
+<h3><a href="#fn-set_weather">set_weather</a></h3>
+<pre class="signature"><code>set_weather(weather, seconds=60)</code></pre>
+<p>天候をclear／rain／thunderに変更</p>
+<dl><dt>引数</dt><dd><ul><li>weather: str（&quot;clear&quot; / &quot;rain&quot; / &quot;thunder&quot;）</li><li>seconds: float = 60</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import set_weather
+
+set_weather(&quot;clear&quot;, seconds=30)</code></pre>
+<p class="note">APIの実装がない環境では weather コマンドを利用してください。秒数はゲームtickに変換します。</p>
+</article><article id="fn-game_tick" data-topic class="entry">
+<h3><a href="#fn-game_tick">game_tick</a></h3>
+<pre class="signature"><code>game_tick()</code></pre>
+<p>現在のゲームtick</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>int：処理中のゲームtick</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import game_tick
+
+started = game_tick()</code></pre>
+
+</article></section><section class="reference-group" aria-label="建築・移動・検知"><h2 id="fn-section-2">建築・移動・検知</h2><article id="fn-place_block" data-topic class="entry">
+<h3><a href="#fn-place_block">place_block</a></h3>
+<pre class="signature"><code>place_block(block_id, x=0, y=-1, z=1, coordinates=&quot;relative&quot;)</code></pre>
+<p>1ブロックを設置</p>
+<dl><dt>引数</dt><dd><ul><li>block_id: str</li><li>x: float = 0</li><li>y: float = -1</li><li>z: float = 1</li><li>coordinates: str = &quot;relative&quot;</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import place_block
+
+place_block(&quot;minecraft:stone&quot;, 0, 0, 3)</code></pre>
+<p class="note">指定位置のブロックを置き換えます。空き確認が必要なら build_shape(..., replace=False)。</p>
+</article><article id="fn-fill_blocks" data-topic class="entry">
+<h3><a href="#fn-fill_blocks">fill_blocks</a></h3>
+<pre class="signature"><code>fill_blocks(block_id, start, end, coordinates=&quot;absolute&quot;)</code></pre>
+<p>2点の間のブロックを一括設置</p>
+<dl><dt>引数</dt><dd><ul><li>block_id: str</li><li>start, end: 座標 [x,y,z]</li><li>coordinates: str = &quot;absolute&quot;</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import fill_blocks
+
+fill_blocks(&quot;minecraft:stone&quot;, [0,0,3], [2,0,3], coordinates=&quot;relative&quot;)</code></pre>
+<p class="note">範囲は両端を含みます。通常32768ブロック、記録中4096ブロックまで。既存を置き換えます。</p>
+</article><article id="fn-build_shape" data-topic class="entry">
+<h3><a href="#fn-build_shape">build_shape</a></h3>
+<pre class="signature"><code>build_shape(shape, block_id, start, end, coordinates=&quot;relative&quot;, replace=True)</code></pre>
+<p>2点から線・箱・円柱などを建築。保護するなら replace=False</p>
+<dl><dt>引数</dt><dd><ul><li>shape: str（&quot;line&quot; / &quot;box&quot; / &quot;frame&quot; / &quot;shell&quot; / &quot;cylinder&quot; / &quot;tube&quot;）</li><li>block_id: str</li><li>start, end: 座標</li><li>coordinates: str = &quot;relative&quot;</li><li>replace: bool = True</li></ul></dd><dt>戻り値</dt><dd>int：設置数</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import build_shape
+
+result = build_shape(&quot;line&quot;, &quot;minecraft:stone&quot;, [0,0,3], [2,0,3])</code></pre>
+<p class="note">4096ブロックまで。replace=Falseは配置前に重なりを確認し、重なりがあれば停止。</p>
+</article><article id="fn-build_blueprint" data-topic class="entry">
+<h3><a href="#fn-build_blueprint">build_blueprint</a></h3>
+<pre class="signature"><code>build_blueprint(layers, palette, origin=[0,0,3], rotation=0, mirror=False, replace=True, coordinates=&quot;relative&quot;)</code></pre>
+<p>設計図を建築。標準で上書き。保護するなら replace=False</p>
+<dl><dt>引数</dt><dd><ul><li>layers: list（下から順に文字列の行を入れた層。空きは .）</li><li>palette: dict（記号 → ブロックID）</li><li>origin: 座標 = [0,0,3]</li><li>rotation: int = 0（0 / 90 / 180 / 270）</li><li>mirror: bool = False</li><li>replace: bool = True</li><li>coordinates: str = &quot;relative&quot;</li></ul></dd><dt>戻り値</dt><dd>int：設置数</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import build_blueprint
+
+result = build_blueprint([[&quot;AA&quot;, &quot;A.&quot;]], {&quot;A&quot;: &quot;minecraft:stone&quot;})</code></pre>
+<p class="note">32列×32行×24層、設置4096ブロックまで。層間の幅と奥行きを揃えます。既定で上書き。保護するには replace=False。</p>
+</article><article id="fn-remember_blocks" data-topic class="entry">
+<h3><a href="#fn-remember_blocks">remember_blocks</a></h3>
+<pre class="signature"><code>remember_blocks(name=&quot;作品&quot;)</code></pre>
+<p>ブロックの変更を記録し始める</p>
+<dl><dt>引数</dt><dd><ul><li>name: str = &quot;作品&quot;（最大32文字）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import remember_blocks
+
+remember_blocks(&quot;west-gate&quot;)</code></pre>
+<p class="note">建築前に呼びます。最大8件、1件4096ブロック。同じ名前の未復元記録は上書きしません。</p>
+</article><article id="fn-restore_blocks" data-topic class="entry">
+<h3><a href="#fn-restore_blocks">restore_blocks</a></h3>
+<pre class="signature"><code>restore_blocks(name=&quot;作品&quot;)</code></pre>
+<p>記録からブロックを復元。ほかで変更された位置は触らない</p>
+<dl><dt>引数</dt><dd><ul><li>name: str = &quot;作品&quot;（最大32文字）</li></ul></dd><dt>戻り値</dt><dd>int：復元できず残った記録数（0なら完了）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import restore_blocks
+
+remaining = restore_blocks(&quot;west-gate&quot;)</code></pre>
+<p class="note">同じ接続の記録のみ。別操作で変わったブロックや未読み込みの位置は復元しません。</p>
+</article><article id="fn-list_builds" data-topic class="entry">
+<h3><a href="#fn-list_builds">list_builds</a></h3>
+<pre class="signature"><code>list_builds()</code></pre>
+<p>現在の接続で保持している建築記録名</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>list[str]：同じ接続の建築記録名</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import list_builds
+
+names = list_builds()</code></pre>
+
+</article><article id="fn-teleport" data-topic class="entry">
+<h3><a href="#fn-teleport">teleport</a></h3>
+<pre class="signature"><code>teleport(x=0, y=0, z=0, coordinates=&quot;relative&quot;)</code></pre>
+<p>プレイヤーを移動</p>
+<dl><dt>引数</dt><dd><ul><li>x, y, z: float = 0</li><li>coordinates: str = &quot;relative&quot;</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import teleport
+
+teleport(y=2)</code></pre>
+<p class="note">省略した軸は0。絶対座標の場合は位置0を指すので、3軸を明示してください。</p>
+</article><article id="fn-spawn_mob" data-topic class="entry">
+<h3><a href="#fn-spawn_mob">spawn_mob</a></h3>
+<pre class="signature"><code>spawn_mob(mob_id, x=0, y=0, z=2, coordinates=&quot;relative&quot;)</code></pre>
+<p>Mobを召喚</p>
+<dl><dt>引数</dt><dd><ul><li>mob_id: str</li><li>x: float = 0</li><li>y: float = 0</li><li>z: float = 2</li><li>coordinates: str = &quot;relative&quot;</li></ul></dd><dt>戻り値</dt><dd>None：この関数ではエンティティIDを取得しない</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import spawn_mob
+
+spawn_mob(&quot;minecraft:pig&quot;)</code></pre>
+<p class="note">IDが必要なら Script API の entity.spawn を使います。</p>
+</article><article id="fn-get_position" data-topic class="entry">
+<h3><a href="#fn-get_position">get_position</a></h3>
+<pre class="signature"><code>get_position()</code></pre>
+<p>自分の座標[x,y,z]</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>list[float]：現在位置 [x,y,z]</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import get_position
+
+x, y, z = get_position()</code></pre>
+
+</article><article id="fn-get_dimension" data-topic class="entry">
+<h3><a href="#fn-get_dimension">get_dimension</a></h3>
+<pre class="signature"><code>get_dimension()</code></pre>
+<p>自分がいる次元のID</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>str：次元ID</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import get_dimension
+
+dimension = get_dimension()</code></pre>
+
+</article><article id="fn-block_at" data-topic class="entry">
+<h3><a href="#fn-block_at">block_at</a></h3>
+<pre class="signature"><code>block_at(x=0, y=-1, z=0, coordinates=&quot;relative&quot;)</code></pre>
+<p>指定位置のブロックIDまたはNone</p>
+<dl><dt>引数</dt><dd><ul><li>x: float = 0</li><li>y: float = -1</li><li>z: float = 0</li><li>coordinates: str = &quot;relative&quot;</li></ul></dd><dt>戻り値</dt><dd>str または None：ブロックIDまたは取得不可</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import block_at
+
+material = block_at()</code></pre>
+
+</article><article id="fn-count_mobs" data-topic class="entry">
+<h3><a href="#fn-count_mobs">count_mobs</a></h3>
+<pre class="signature"><code>count_mobs(mob_id=&quot;all&quot;, radius=8)</code></pre>
+<p>周辺のMob数</p>
+<dl><dt>引数</dt><dd><ul><li>mob_id: str = &quot;all&quot;</li><li>radius: int = 8（1〜64）</li></ul></dd><dt>戻り値</dt><dd>int：周囲のMob数（検索最大256）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import count_mobs
+
+pigs = count_mobs(&quot;minecraft:pig&quot;, radius=12)</code></pre>
+
+</article><article id="fn-in_region" data-topic class="entry">
+<h3><a href="#fn-in_region">in_region</a></h3>
+<pre class="signature"><code>in_region(start, end)</code></pre>
+<p>自分が2点で囲む範囲内にいるか</p>
+<dl><dt>引数</dt><dd><ul><li>start, end: 絶対座標 [x,y,z]</li></ul></dd><dt>戻り値</dt><dd>bool：自分の位置が範囲内か</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import in_region
+
+inside = in_region([0,60,0], [10,70,10])</code></pre>
+
+</article><article id="fn-watch_region" data-topic class="entry">
+<h3><a href="#fn-watch_region">watch_region</a></h3>
+<pre class="signature"><code>watch_region(name, start, end, coordinates=&quot;absolute&quot;)</code></pre>
+<p>範囲への出入りを監視</p>
+<dl><dt>引数</dt><dd><ul><li>name: str（最大48文字）</li><li>start, end: 座標</li><li>coordinates: str = &quot;absolute&quot;</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import watch_region
+
+watch_region(&quot;gate&quot;, [0,0,3], [2,2,5], coordinates=&quot;relative&quot;)</code></pre>
+<p class="note">実行中最大32件。登録した瞬間の座標で固定。enter_region／leave_region と組み合わせます。</p>
+</article><article id="fn-unwatch_region" data-topic class="entry">
+<h3><a href="#fn-unwatch_region">unwatch_region</a></h3>
+<pre class="signature"><code>unwatch_region(name)</code></pre>
+<p>エリア監視を解除</p>
+<dl><dt>引数</dt><dd><ul><li>name: str（最大48文字）</li></ul></dd><dt>戻り値</dt><dd>bool：登録があり解除したか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import unwatch_region
+
+removed = unwatch_region(&quot;gate&quot;)</code></pre>
+
+</article><article id="fn-list_regions" data-topic class="entry">
+<h3><a href="#fn-list_regions">list_regions</a></h3>
+<pre class="signature"><code>list_regions()</code></pre>
+<p>実行中に監視しているエリア名</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>list[str]：現在監視しているエリア名</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import list_regions
+
+names = list_regions()</code></pre>
+
+</article></section><section class="reference-group" aria-label="プレイヤー・アイテム・得点"><h2 id="fn-section-3">プレイヤー・アイテム・得点</h2><article id="fn-player_name" data-topic class="entry">
+<h3><a href="#fn-player_name">player_name</a></h3>
+<pre class="signature"><code>player_name()</code></pre>
+<p>自分の名前</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>str：自分の名前</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import player_name
+
+name = player_name()</code></pre>
+
+</article><article id="fn-player_health" data-topic class="entry">
+<h3><a href="#fn-player_health">player_health</a></h3>
+<pre class="signature"><code>player_health()</code></pre>
+<p>自分の体力</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>float：現在の体力</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import player_health
+
+hp = player_health()</code></pre>
+
+</article><article id="fn-player_x" data-topic class="entry">
+<h3><a href="#fn-player_x">player_x</a></h3>
+<pre class="signature"><code>player_x()</code></pre>
+<p>自分のX座標</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>float：X座標</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import player_x
+
+x = player_x()</code></pre>
+
+</article><article id="fn-player_y" data-topic class="entry">
+<h3><a href="#fn-player_y">player_y</a></h3>
+<pre class="signature"><code>player_y()</code></pre>
+<p>自分のY座標</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>float：Y座標</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import player_y
+
+y = player_y()</code></pre>
+
+</article><article id="fn-player_z" data-topic class="entry">
+<h3><a href="#fn-player_z">player_z</a></h3>
+<pre class="signature"><code>player_z()</code></pre>
+<p>自分のZ座標</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>float：Z座標</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import player_z
+
+z = player_z()</code></pre>
+
+</article><article id="fn-is_sneaking" data-topic class="entry">
+<h3><a href="#fn-is_sneaking">is_sneaking</a></h3>
+<pre class="signature"><code>is_sneaking()</code></pre>
+<p>自分がしゃがんでいるか</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>bool：しゃがみ中か</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import is_sneaking
+
+sneaking = is_sneaking()</code></pre>
+
+</article><article id="fn-give_item" data-topic class="entry">
+<h3><a href="#fn-give_item">give_item</a></h3>
+<pre class="signature"><code>give_item(item_id, count=1)</code></pre>
+<p>アイテムを受け取る</p>
+<dl><dt>引数</dt><dd><ul><li>item_id: str</li><li>count: int = 1（1〜64）</li></ul></dd><dt>戻り値</dt><dd>int：コマンド成功数。失敗時はエラー</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import give_item
+
+give_item(&quot;minecraft:apple&quot;, 2)</code></pre>
+
+</article><article id="fn-item_count" data-topic class="entry">
+<h3><a href="#fn-item_count">item_count</a></h3>
+<pre class="signature"><code>item_count(item_id)</code></pre>
+<p>指定アイテムの所持数</p>
+<dl><dt>引数</dt><dd><ul><li>item_id: str</li></ul></dd><dt>戻り値</dt><dd>int：インベントリ内の該当アイテム合計</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import item_count
+
+apples = item_count(&quot;minecraft:apple&quot;)</code></pre>
+
+</article><article id="fn-set_health" data-topic class="entry">
+<h3><a href="#fn-set_health">set_health</a></h3>
+<pre class="signature"><code>set_health(value)</code></pre>
+<p>自分の体力を設定</p>
+<dl><dt>引数</dt><dd><ul><li>value: float</li></ul></dd><dt>戻り値</dt><dd>bool：体力変更の成功可否</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import set_health
+
+ok = set_health(10)</code></pre>
+<p class="note">範囲外の値は0〜最大体力に収めます。</p>
+</article><article id="fn-heal" data-topic class="entry">
+<h3><a href="#fn-heal">heal</a></h3>
+<pre class="signature"><code>heal(amount=20)</code></pre>
+<p>体力を回復</p>
+<dl><dt>引数</dt><dd><ul><li>amount: float = 20（0以上）</li></ul></dd><dt>戻り値</dt><dd>bool：体力変更の成功可否</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import heal
+
+ok = heal(4)</code></pre>
+<p class="note">上限は最大体力です。</p>
+</article><article id="fn-apply_effect" data-topic class="entry">
+<h3><a href="#fn-apply_effect">apply_effect</a></h3>
+<pre class="signature"><code>apply_effect(effect, seconds=10, level=1)</code></pre>
+<p>効果を付ける</p>
+<dl><dt>引数</dt><dd><ul><li>effect: str</li><li>seconds: float = 10</li><li>level: int = 1（1〜10）</li></ul></dd><dt>戻り値</dt><dd>None：Effectオブジェクトは渡さない</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import apply_effect
+
+apply_effect(&quot;speed&quot;, seconds=5, level=1)</code></pre>
+
+</article><article id="fn-clear_effect" data-topic class="entry">
+<h3><a href="#fn-clear_effect">clear_effect</a></h3>
+<pre class="signature"><code>clear_effect(effect)</code></pre>
+<p>指定した効果を解除</p>
+<dl><dt>引数</dt><dd><ul><li>effect: str</li></ul></dd><dt>戻り値</dt><dd>bool：効果を解除したか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import clear_effect
+
+removed = clear_effect(&quot;speed&quot;)</code></pre>
+
+</article><article id="fn-add_experience" data-topic class="entry">
+<h3><a href="#fn-add_experience">add_experience</a></h3>
+<pre class="signature"><code>add_experience(amount, unit=&quot;points&quot;)</code></pre>
+<p>経験値。unitはpointsまたはlevels</p>
+<dl><dt>引数</dt><dd><ul><li>amount: int（pointsは0〜10000、levelsは-10000〜10000）</li><li>unit: str = &quot;points&quot;（&quot;points&quot; / &quot;levels&quot;）</li></ul></dd><dt>戻り値</dt><dd>int：コマンド成功数</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import add_experience
+
+add_experience(2, unit=&quot;levels&quot;)</code></pre>
+
+</article><article id="fn-add_tag" data-topic class="entry">
+<h3><a href="#fn-add_tag">add_tag</a></h3>
+<pre class="signature"><code>add_tag(tag)</code></pre>
+<p>自分にタグを追加</p>
+<dl><dt>引数</dt><dd><ul><li>tag: str（最大64文字）</li></ul></dd><dt>戻り値</dt><dd>bool：タグを追加できたか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import add_tag
+
+added = add_tag(&quot;runner&quot;)</code></pre>
+
+</article><article id="fn-remove_tag" data-topic class="entry">
+<h3><a href="#fn-remove_tag">remove_tag</a></h3>
+<pre class="signature"><code>remove_tag(tag)</code></pre>
+<p>自分からタグを削除</p>
+<dl><dt>引数</dt><dd><ul><li>tag: str（最大64文字）</li></ul></dd><dt>戻り値</dt><dd>bool：タグを削除したか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import remove_tag
+
+removed = remove_tag(&quot;runner&quot;)</code></pre>
+
+</article><article id="fn-has_tag" data-topic class="entry">
+<h3><a href="#fn-has_tag">has_tag</a></h3>
+<pre class="signature"><code>has_tag(tag)</code></pre>
+<p>自分がタグを持っているか判定</p>
+<dl><dt>引数</dt><dd><ul><li>tag: str（最大64文字）</li></ul></dd><dt>戻り値</dt><dd>bool：タグを持つか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import has_tag
+
+is_runner = has_tag(&quot;runner&quot;)</code></pre>
+
+</article><article id="fn-set_score" data-topic class="entry">
+<h3><a href="#fn-set_score">set_score</a></h3>
+<pre class="signature"><code>set_score(name, value, scope=&quot;player&quot;) / set_score(value=...)</code></pre>
+<p>実行中の得点を設定。valueは必須</p>
+<dl><dt>引数</dt><dd><ul><li>name: str = &quot;得点&quot;</li><li>value: float（必須）</li><li>scope: str = &quot;player&quot;（&quot;player&quot; / &quot;world&quot;）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import set_score
+
+set_score(&quot;race&quot;, 10)</code></pre>
+<p class="note">ゲームの /scoreboard ではなく、この実行の得点。nameを省く場合は value= で渡します。</p>
+</article><article id="fn-add_score" data-topic class="entry">
+<h3><a href="#fn-add_score">add_score</a></h3>
+<pre class="signature"><code>add_score(name, value, scope=&quot;player&quot;) / add_score(value=...)</code></pre>
+<p>得点を増減。valueは必須</p>
+<dl><dt>引数</dt><dd><ul><li>name: str = &quot;得点&quot;</li><li>value: float（必須・負数可）</li><li>scope: str = &quot;player&quot;（&quot;player&quot; / &quot;world&quot;）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import add_score
+
+add_score(&quot;race&quot;, 1)</code></pre>
+
+</article><article id="fn-get_score" data-topic class="entry">
+<h3><a href="#fn-get_score">get_score</a></h3>
+<pre class="signature"><code>get_score(name=&quot;得点&quot;, scope=&quot;player&quot;)</code></pre>
+<p>実行中の得点を取得</p>
+<dl><dt>引数</dt><dd><ul><li>name: str = &quot;得点&quot;</li><li>scope: str = &quot;player&quot;（&quot;player&quot; / &quot;world&quot;）</li></ul></dd><dt>戻り値</dt><dd>float：現在値（未設定は0）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import get_score
+
+score = get_score(&quot;race&quot;)</code></pre>
+
+</article><article id="fn-reset_score" data-topic class="entry">
+<h3><a href="#fn-reset_score">reset_score</a></h3>
+<pre class="signature"><code>reset_score(name=&quot;得点&quot;, scope=&quot;player&quot;)</code></pre>
+<p>実行中の得点を0に戻す</p>
+<dl><dt>引数</dt><dd><ul><li>name: str = &quot;得点&quot;</li><li>scope: str = &quot;player&quot;（&quot;player&quot; / &quot;world&quot;）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import reset_score
+
+reset_score(&quot;race&quot;)</code></pre>
+
+</article></section><section class="reference-group" aria-label="設定・イベント・外部API"><h2 id="fn-section-4">設定・イベント・外部API</h2><article id="fn-set_game_mode" data-topic class="entry">
+<h3><a href="#fn-set_game_mode">set_game_mode</a></h3>
+<pre class="signature"><code>set_game_mode(mode)</code></pre>
+<p>自分のゲームモードを変更</p>
+<dl><dt>引数</dt><dd><ul><li>mode: str（&quot;survival&quot; / &quot;creative&quot; / &quot;adventure&quot; / &quot;spectator&quot;）</li></ul></dd><dt>戻り値</dt><dd>int：コマンド成功数</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import set_game_mode
+
+set_game_mode(&quot;creative&quot;)</code></pre>
+
+</article><article id="fn-set_difficulty" data-topic class="entry">
+<h3><a href="#fn-set_difficulty">set_difficulty</a></h3>
+<pre class="signature"><code>set_difficulty(difficulty)</code></pre>
+<p>難易度を変更</p>
+<dl><dt>引数</dt><dd><ul><li>difficulty: str（&quot;peaceful&quot; / &quot;easy&quot; / &quot;normal&quot; / &quot;hard&quot;）</li></ul></dd><dt>戻り値</dt><dd>int：コマンド成功数</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import set_difficulty
+
+set_difficulty(&quot;peaceful&quot;)</code></pre>
+
+</article><article id="fn-set_game_rule" data-topic class="entry">
+<h3><a href="#fn-set_game_rule">set_game_rule</a></h3>
+<pre class="signature"><code>set_game_rule(rule, enabled)</code></pre>
+<p>一部のゲームルールをTrue／Falseで変更</p>
+<dl><dt>引数</dt><dd><ul><li>rule: str（対応ルールのみ）</li><li>enabled: bool</li></ul></dd><dt>戻り値</dt><dd>int：コマンド成功数</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import set_game_rule
+
+set_game_rule(&quot;showCoordinates&quot;, True)</code></pre>
+<p class="note">keepInventory、doDaylightCycle、doWeatherCycle、doMobSpawning、mobGriefing、doFireTick、naturalRegeneration、pvp、showCoordinates。</p>
+</article><article id="fn-on_event" data-topic class="entry">
+<h3><a href="#fn-on_event">on_event</a></h3>
+<pre class="signature"><code>@on_event(name, ...)
+def handler(): ...</code></pre>
+<p>関数にイベントを登録するデコレーター</p>
+<dl><dt>引数</dt><dd><ul><li>name: str（イベント名）</li><li>各イベントのフィルタはイベント表を参照</li></ul></dd><dt>戻り値</dt><dd>関数デコレーター。登録する関数に引数を書かない</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event
+
+@on_event(&quot;interval&quot;, seconds=1)
+def pulse():
+    pass</code></pre>
+<p class="note">値は文字列や数値など直接指定。イベント内容は event_data() で取得します。</p>
+</article><article id="fn-event_data" data-topic class="entry">
+<h3><a href="#fn-event_data">event_data</a></h3>
+<pre class="signature"><code>event_data()</code></pre>
+<p>処理中のイベントの情報</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>dict：今のイベントのデータ。イベント外は空の辞書</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import event_data
+
+data = event_data()</code></pre>
+<p class="note">キーはイベント表を参照します。無いかもしれないキーは data.get(&quot;item&quot;) で取得。</p>
+</article><article id="fn-run_command" data-topic class="entry">
+<h3><a href="#fn-run_command">run_command</a></h3>
+<pre class="signature"><code>run_command(command)</code></pre>
+<p>統合版コマンドを1行実行し、成功数を返す</p>
+<dl><dt>引数</dt><dd><ul><li>command: str（1行、最大1000文字。先頭 / は任意）</li></ul></dd><dt>戻り値</dt><dd>int：成功数。拒否時はエラー</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import run_command
+
+n = run_command(&quot;title @s actionbar OK&quot;)</code></pre>
+<p class="note">1イベント中40回まで。結果の全文は取得しません。</p>
+</article><article id="fn-try_command" data-topic class="entry">
+<h3><a href="#fn-try_command">try_command</a></h3>
+<pre class="signature"><code>try_command(command)</code></pre>
+<p>コマンドの結果をok／count／errorの辞書で返す。未対応命令や上限超過はエラー</p>
+<dl><dt>引数</dt><dd><ul><li>command: str（1行、最大1000文字。先頭 / は任意）</li></ul></dd><dt>戻り値</dt><dd>dict：ok: bool、count: int、error: str または None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import try_command
+
+result = try_command(&quot;testfor @e[type=minecraft:pig,r=8]&quot;)</code></pre>
+<p class="note">ゲーム側の失敗を受け取る用途。PyWorldで未対応の命令や実行上限超過はエラー。</p>
+</article><article id="fn-command_names" data-topic class="entry">
+<h3><a href="#fn-command_names">command_names</a></h3>
+<pre class="signature"><code>command_names()</code></pre>
+<p>転送できるコマンドの一覧</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>list[str]：転送対象のコマンド名</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import command_names
+
+commands = command_names()</code></pre>
+
+</article><article id="fn-script_api" data-topic class="entry">
+<h3><a href="#fn-script_api">script_api</a></h3>
+<pre class="signature"><code>script_api(name, options={})</code></pre>
+<p>専用のScript API操作を呼び出す</p>
+<dl><dt>引数</dt><dd><ul><li>name: str（操作名）</li><li>options: dict = {}（操作固有の引数）</li></ul></dd><dt>戻り値</dt><dd>操作ごとに異なる。Script API操作表を参照</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+ticks = script_api(&quot;world.time_of_day&quot;)</code></pre>
+<p class="note">1イベント中96回まで。任意のJavaScriptや未登録操作は実行できません。</p>
+</article><article id="fn-script_api_names" data-topic class="entry">
+<h3><a href="#fn-script_api_names">script_api_names</a></h3>
+<pre class="signature"><code>script_api_names()</code></pre>
+<p>対応するScript API操作名一覧</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>list[str]：操作名の一覧</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api_names
+
+names = script_api_names()</code></pre>
+
+</article></section><section class="reference-group" aria-label="ゲーム側のPython組み込み"><h2 id="fn-section-5">ゲーム側のPython組み込み</h2><article id="fn-str" data-topic class="entry">
+<h3><a href="#fn-str">str</a></h3>
+<pre class="signature"><code>str(value)</code></pre>
+<p>値を文字列に変換</p>
+<dl><dt>引数</dt><dd><ul><li>value: 値</li></ul></dd><dt>戻り値</dt><dd>str</dd></dl>
+<h4>使用例</h4><pre><code>text = str(125)</code></pre>
+
+</article><article id="fn-int" data-topic class="entry">
+<h3><a href="#fn-int">int</a></h3>
+<pre class="signature"><code>int(value)</code></pre>
+<p>値を整数に変換</p>
+<dl><dt>引数</dt><dd><ul><li>value: 数値、数値を表す文字列</li></ul></dd><dt>戻り値</dt><dd>int：小数部分を0側へ切り捨て</dd></dl>
+<h4>使用例</h4><pre><code>count = int(&quot;4&quot;)</code></pre>
+
+</article><article id="fn-float" data-topic class="entry">
+<h3><a href="#fn-float">float</a></h3>
+<pre class="signature"><code>float(value)</code></pre>
+<p>値を数値に変換</p>
+<dl><dt>引数</dt><dd><ul><li>value: 数値、数値を表す文字列</li></ul></dd><dt>戻り値</dt><dd>float</dd></dl>
+<h4>使用例</h4><pre><code>seconds = float(&quot;0.5&quot;)</code></pre>
+
+</article><article id="fn-bool" data-topic class="entry">
+<h3><a href="#fn-bool">bool</a></h3>
+<pre class="signature"><code>bool(value)</code></pre>
+<p>値をTrue／Falseに変換</p>
+<dl><dt>引数</dt><dd><ul><li>value: 値</li></ul></dd><dt>戻り値</dt><dd>bool</dd></dl>
+<h4>使用例</h4><pre><code>has_items = bool([1, 2])</code></pre>
+
+</article><article id="fn-len" data-topic class="entry">
+<h3><a href="#fn-len">len</a></h3>
+<pre class="signature"><code>len(value)</code></pre>
+<p>要素数または文字数</p>
+<dl><dt>引数</dt><dd><ul><li>value: str / list / dict</li></ul></dd><dt>戻り値</dt><dd>int</dd></dl>
+<h4>使用例</h4><pre><code>size = len([1, 2, 3])</code></pre>
+
+</article><article id="fn-abs" data-topic class="entry">
+<h3><a href="#fn-abs">abs</a></h3>
+<pre class="signature"><code>abs(value)</code></pre>
+<p>絶対値</p>
+<dl><dt>引数</dt><dd><ul><li>value: 数値</li></ul></dd><dt>戻り値</dt><dd>float または int：絶対値</dd></dl>
+<h4>使用例</h4><pre><code>distance = abs(-3)</code></pre>
+
+</article><article id="fn-min" data-topic class="entry">
+<h3><a href="#fn-min">min</a></h3>
+<pre class="signature"><code>min(values)</code></pre>
+<p>最小値</p>
+<dl><dt>引数</dt><dd><ul><li>values: 数値のリスト、または1個以上の位置引数</li></ul></dd><dt>戻り値</dt><dd>float または int：最小値</dd></dl>
+<h4>使用例</h4><pre><code>lowest = min(4, 12, 1)</code></pre>
+
+</article><article id="fn-max" data-topic class="entry">
+<h3><a href="#fn-max">max</a></h3>
+<pre class="signature"><code>max(values)</code></pre>
+<p>最大値</p>
+<dl><dt>引数</dt><dd><ul><li>values: 数値のリスト、または1個以上の位置引数</li></ul></dd><dt>戻り値</dt><dd>float または int：最大値</dd></dl>
+<h4>使用例</h4><pre><code>highest = max([4, 12, 1])</code></pre>
+
+</article><article id="fn-round" data-topic class="entry">
+<h3><a href="#fn-round">round</a></h3>
+<pre class="signature"><code>round(value)</code></pre>
+<p>整数に丸める</p>
+<dl><dt>引数</dt><dd><ul><li>value: 数値</li></ul></dd><dt>戻り値</dt><dd>int：最も近い整数。同距離は偶数側</dd></dl>
+<h4>使用例</h4><pre><code>score = round(2.5)</code></pre>
+
+</article><article id="fn-range" data-topic class="entry">
+<h3><a href="#fn-range">range</a></h3>
+<pre class="signature"><code>range(stop) / range(start, stop, step=1)</code></pre>
+<p>整数の範囲。range(stop)も可</p>
+<dl><dt>引数</dt><dd><ul><li>stop、または start, stop, step=1。すべて整数、stepは0以外</li></ul></dd><dt>戻り値</dt><dd>list[int]：stopを含まない</dd></dl>
+<h4>使用例</h4><pre><code>steps = range(3, 0, -1)</code></pre>
+<p class="note">キーワード引数は未対応。</p>
+</article><article id="fn-sum" data-topic class="entry">
+<h3><a href="#fn-sum">sum</a></h3>
+<pre class="signature"><code>sum(items, start=0)</code></pre>
+<p>合計</p>
+<dl><dt>引数</dt><dd><ul><li>items: 数値のコレクション</li><li>start: 数値 = 0</li></ul></dd><dt>戻り値</dt><dd>float または int：startを足した合計</dd></dl>
+<h4>使用例</h4><pre><code>total = sum([3, 4, 5])</code></pre>
+
+</article><article id="fn-enumerate" data-topic class="entry">
+<h3><a href="#fn-enumerate">enumerate</a></h3>
+<pre class="signature"><code>enumerate(items, start=0)</code></pre>
+<p>番号と値の組を並べる</p>
+<dl><dt>引数</dt><dd><ul><li>items: コレクション</li><li>start: int = 0</li></ul></dd><dt>戻り値</dt><dd>list：番号と値の2要素の組</dd></dl>
+<h4>使用例</h4><pre><code>rows = enumerate([&quot;A&quot;, &quot;B&quot;], start=1)</code></pre>
+
+</article><article id="fn-sorted" data-topic class="entry">
+<h3><a href="#fn-sorted">sorted</a></h3>
+<pre class="signature"><code>sorted(items, reverse=False)</code></pre>
+<p>並べ替えたリスト</p>
+<dl><dt>引数</dt><dd><ul><li>items: コレクション</li><li>reverse: bool = False</li></ul></dd><dt>戻り値</dt><dd>list：並べ替えた新しいリスト</dd></dl>
+<h4>使用例</h4><pre><code>scores = sorted([3, 9, 5], reverse=True)</code></pre>
+
+</article><article id="fn-random_int" data-topic class="entry">
+<h3><a href="#fn-random_int">random_int</a></h3>
+<pre class="signature"><code>random_int(start, end)</code></pre>
+<p>両端を含む整数の乱数</p>
+<dl><dt>引数</dt><dd><ul><li>start, end: int（-1000000〜1000000、start ≤ end）</li></ul></dd><dt>戻り値</dt><dd>int：両端を含む乱数</dd></dl>
+<h4>使用例</h4><pre><code>roll = random_int(1, 6)</code></pre>
+
+</article></section><section class="reference-group" aria-label="world"><h2 id="api-section-1">world</h2><article id="api-world.players" data-topic class="entry">
+<h3><a href="#api-world.players">world.players</a></h3>
+<pre class="signature"><code>script_api(&quot;world.players&quot;)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>list[dict]：id、name、position、dimension（最大128人）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.players&quot;)</code></pre>
+
+</article><article id="api-world.absolute_time" data-topic class="entry">
+<h3><a href="#api-world.absolute_time">world.absolute_time</a></h3>
+<pre class="signature"><code>script_api(&quot;world.absolute_time&quot;)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>int：ワールドの累積時刻（tick）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.absolute_time&quot;)</code></pre>
+
+</article><article id="api-world.set_absolute_time" data-topic class="entry">
+<h3><a href="#api-world.set_absolute_time">world.set_absolute_time</a></h3>
+<pre class="signature"><code>script_api(&quot;world.set_absolute_time&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>ticks: int（0〜2147483647）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.set_absolute_time&quot;, {&quot;ticks&quot;: 24000})</code></pre>
+
+</article><article id="api-world.day" data-topic class="entry">
+<h3><a href="#api-world.day">world.day</a></h3>
+<pre class="signature"><code>script_api(&quot;world.day&quot;)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>int：ワールドの日数</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.day&quot;)</code></pre>
+
+</article><article id="api-world.time_of_day" data-topic class="entry">
+<h3><a href="#api-world.time_of_day">world.time_of_day</a></h3>
+<pre class="signature"><code>script_api(&quot;world.time_of_day&quot;)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>int：その日の時刻（tick）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.time_of_day&quot;)</code></pre>
+
+</article><article id="api-world.set_time_of_day" data-topic class="entry">
+<h3><a href="#api-world.set_time_of_day">world.set_time_of_day</a></h3>
+<pre class="signature"><code>script_api(&quot;world.set_time_of_day&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>ticks: int（0〜23999）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.set_time_of_day&quot;, {&quot;ticks&quot;: 6000})</code></pre>
+
+</article><article id="api-world.weather" data-topic class="entry">
+<h3><a href="#api-world.weather">world.weather</a></h3>
+<pre class="signature"><code>script_api(&quot;world.weather&quot;)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>str または None：現在の次元の天候。未対応環境はNone</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.weather&quot;)</code></pre>
+
+</article><article id="api-world.get_data" data-topic class="entry">
+<h3><a href="#api-world.get_data">world.get_data</a></h3>
+<pre class="signature"><code>script_api(&quot;world.get_data&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>key: str</li></ul></dd><dt>戻り値</dt><dd>str / int / float / bool / None（未保存）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.get_data&quot;, {&quot;key&quot;: &quot;race_best&quot;})</code></pre>
+
+</article><article id="api-world.set_data" data-topic class="entry">
+<h3><a href="#api-world.set_data">world.set_data</a></h3>
+<pre class="signature"><code>script_api(&quot;world.set_data&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>key: str</li><li>value: str / int / float / bool / None</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.set_data&quot;, {&quot;key&quot;: &quot;race_best&quot;, &quot;value&quot;: 123})</code></pre>
+<p class="note">Noneは削除。PyWorld用の名前空間を使い、最大128キー、文字列512文字まで。</p>
+</article><article id="api-world.particle" data-topic class="entry">
+<h3><a href="#api-world.particle">world.particle</a></h3>
+<pre class="signature"><code>script_api(&quot;world.particle&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>type: str（名前空間付きID）</li><li>position: 座標 = [0,1,0]</li><li>coordinates: str = &quot;relative&quot;</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.particle&quot;, {&quot;type&quot;: &quot;minecraft:basic_flame_particle&quot;})</code></pre>
+
+</article><article id="api-world.drop_item" data-topic class="entry">
+<h3><a href="#api-world.drop_item">world.drop_item</a></h3>
+<pre class="signature"><code>script_api(&quot;world.drop_item&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>type: str（名前空間付きID）</li><li>count: int = 1（1〜64）</li><li>position: 座標 = [0,0,1]</li><li>coordinates: str = &quot;relative&quot;</li></ul></dd><dt>戻り値</dt><dd>dict：生成したドロップのエンティティ情報</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;world.drop_item&quot;, {&quot;type&quot;: &quot;minecraft:apple&quot;, &quot;count&quot;: 2})</code></pre>
+
+</article></section><section class="reference-group" aria-label="player"><h2 id="api-section-2">player</h2><article id="api-player.get_data" data-topic class="entry">
+<h3><a href="#api-player.get_data">player.get_data</a></h3>
+<pre class="signature"><code>script_api(&quot;player.get_data&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>key: str</li></ul></dd><dt>戻り値</dt><dd>str / int / float / bool / None（未保存）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.get_data&quot;, {&quot;key&quot;: &quot;race_best&quot;})</code></pre>
+
+</article><article id="api-player.set_data" data-topic class="entry">
+<h3><a href="#api-player.set_data">player.set_data</a></h3>
+<pre class="signature"><code>script_api(&quot;player.set_data&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>key: str</li><li>value: str / int / float / bool / None</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.set_data&quot;, {&quot;key&quot;: &quot;race_best&quot;, &quot;value&quot;: 123})</code></pre>
+<p class="note">Noneは削除。自分専用データ。最大128キー、文字列512文字まで。</p>
+</article><article id="api-player.block_hit" data-topic class="entry">
+<h3><a href="#api-player.block_hit">player.block_hit</a></h3>
+<pre class="signature"><code>script_api(&quot;player.block_hit&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>distance: int = 12（1〜64）</li></ul></dd><dt>戻り値</dt><dd>dict または None：type、position、face</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.block_hit&quot;, {&quot;distance&quot;: 8})</code></pre>
+
+</article><article id="api-player.entity_hits" data-topic class="entry">
+<h3><a href="#api-player.entity_hits">player.entity_hits</a></h3>
+<pre class="signature"><code>script_api(&quot;player.entity_hits&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>distance: int = 12（1〜64）</li></ul></dd><dt>戻り値</dt><dd>list[dict]：entity、distance（最大32件）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.entity_hits&quot;)</code></pre>
+
+</article><article id="api-player.inventory" data-topic class="entry">
+<h3><a href="#api-player.inventory">player.inventory</a></h3>
+<pre class="signature"><code>script_api(&quot;player.inventory&quot;)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>list：各スロットに {type, count, name} または None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.inventory&quot;)</code></pre>
+
+</article><article id="api-player.inventory_slot" data-topic class="entry">
+<h3><a href="#api-player.inventory_slot">player.inventory_slot</a></h3>
+<pre class="signature"><code>script_api(&quot;player.inventory_slot&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>slot: int（0からスロット数−1まで）</li></ul></dd><dt>戻り値</dt><dd>dict または None：type、count、name</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.inventory_slot&quot;, {&quot;slot&quot;: 0})</code></pre>
+
+</article><article id="api-player.selected_slot" data-topic class="entry">
+<h3><a href="#api-player.selected_slot">player.selected_slot</a></h3>
+<pre class="signature"><code>script_api(&quot;player.selected_slot&quot;)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>int：現在のホットバー番号（0〜8）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.selected_slot&quot;)</code></pre>
+
+</article><article id="api-player.set_selected_slot" data-topic class="entry">
+<h3><a href="#api-player.set_selected_slot">player.set_selected_slot</a></h3>
+<pre class="signature"><code>script_api(&quot;player.set_selected_slot&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>slot: int（0〜8）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.set_selected_slot&quot;, {&quot;slot&quot;: 0})</code></pre>
+
+</article><article id="api-player.equipment" data-topic class="entry">
+<h3><a href="#api-player.equipment">player.equipment</a></h3>
+<pre class="signature"><code>script_api(&quot;player.equipment&quot;)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>dict：mainhand / offhand / head / chest / legs / feet。各項目は {type, count, name} または None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.equipment&quot;)</code></pre>
+
+</article><article id="api-player.equipment_slot" data-topic class="entry">
+<h3><a href="#api-player.equipment_slot">player.equipment_slot</a></h3>
+<pre class="signature"><code>script_api(&quot;player.equipment_slot&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>slot: str（&quot;mainhand&quot; / &quot;offhand&quot; / &quot;head&quot; / &quot;chest&quot; / &quot;legs&quot; / &quot;feet&quot;）</li></ul></dd><dt>戻り値</dt><dd>dict または None：type、count、name</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.equipment_slot&quot;, {&quot;slot&quot;: &quot;mainhand&quot;})</code></pre>
+
+</article><article id="api-player.set_equipment_slot" data-topic class="entry">
+<h3><a href="#api-player.set_equipment_slot">player.set_equipment_slot</a></h3>
+<pre class="signature"><code>script_api(&quot;player.set_equipment_slot&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>slot: str（装備スロット名）</li><li>type: str または None（必須）</li><li>count: int = 1（1〜64かつ最大スタック数以下）</li><li>replace: bool = True</li></ul></dd><dt>戻り値</dt><dd>bool：Minecraftが装備できたか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.set_equipment_slot&quot;, {&quot;slot&quot;: &quot;head&quot;, &quot;type&quot;: &quot;minecraft:iron_helmet&quot;})</code></pre>
+<p class="note">既定は空きスロットのみ。装備解除は type=None と replace=True。装備条件はMinecraftが判定。mainhandは選択中のホットバースロットです。</p>
+</article><article id="api-player.set_inventory_slot" data-topic class="entry">
+<h3><a href="#api-player.set_inventory_slot">player.set_inventory_slot</a></h3>
+<pre class="signature"><code>script_api(&quot;player.set_inventory_slot&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>slot: int（0からインベントリのスロット数−1）</li><li>type: str または None（必須）</li><li>count: int = 1（1〜64かつ最大スタック数以下）</li><li>replace: bool = True</li></ul></dd><dt>戻り値</dt><dd>dict または None：置いたアイテムの情報</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.set_inventory_slot&quot;, {&quot;slot&quot;: 0, &quot;type&quot;: &quot;minecraft:apple&quot;, &quot;count&quot;: 3})</code></pre>
+<p class="note">対象スロットが埋まっている場合は既定でエラー。空にするには type=None と replace=True。</p>
+</article><article id="api-player.has_item" data-topic class="entry">
+<h3><a href="#api-player.has_item">player.has_item</a></h3>
+<pre class="signature"><code>script_api(&quot;player.has_item&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>type: str（名前空間付きID）</li><li>count: int = 1（1〜2304）</li></ul></dd><dt>戻り値</dt><dd>bool：持ち物に必要数あるか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.has_item&quot;, {&quot;type&quot;: &quot;minecraft:apple&quot;, &quot;count&quot;: 3})</code></pre>
+<p class="note">通常インベントリとホットバーが対象。防具・オフハンドは含みません。</p>
+</article><article id="api-player.consume_item" data-topic class="entry">
+<h3><a href="#api-player.consume_item">player.consume_item</a></h3>
+<pre class="signature"><code>script_api(&quot;player.consume_item&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>type: str（名前空間付きID）</li><li>count: int = 1（1〜2304）</li></ul></dd><dt>戻り値</dt><dd>dict：ok、removed、remaining。足りなければ未変更・removed=0</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;player.consume_item&quot;, {&quot;type&quot;: &quot;minecraft:apple&quot;, &quot;count&quot;: 3})</code></pre>
+<p class="note">通常インベントリとホットバーだけを番号順に確認します。残ったスタックのアイテム情報を保持。</p>
+</article></section><section class="reference-group" aria-label="entity"><h2 id="api-section-3">entity</h2><article id="api-entity.query" data-topic class="entry">
+<h3><a href="#api-entity.query">entity.query</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.query&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>radius: int = 16（1〜128）</li><li>limit: int = 32（1〜128）</li><li>type: str または None = None</li><li>tag: str または None = None</li></ul></dd><dt>戻り値</dt><dd>list[dict]：周辺エンティティの情報</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.query&quot;, {&quot;type&quot;: &quot;minecraft:pig&quot;, &quot;radius&quot;: 8})</code></pre>
+
+</article><article id="api-entity.spawn" data-topic class="entry">
+<h3><a href="#api-entity.spawn">entity.spawn</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.spawn&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>type: str（名前空間付きID）</li><li>position: 座標 = [0,0,2]</li><li>coordinates: str = &quot;relative&quot;</li></ul></dd><dt>戻り値</dt><dd>dict：エンティティ情報。idを保存して別の操作に渡せる</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.spawn&quot;, {&quot;type&quot;: &quot;minecraft:pig&quot;})</code></pre>
+
+</article><article id="api-entity.read" data-topic class="entry">
+<h3><a href="#api-entity.read">entity.read</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.read&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>dict：エンティティ情報</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.read&quot;)</code></pre>
+
+</article><article id="api-entity.velocity" data-topic class="entry">
+<h3><a href="#api-entity.velocity">entity.velocity</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.velocity&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>list[float]：速度ベクトル [x,y,z]</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.velocity&quot;)</code></pre>
+
+</article><article id="api-entity.rotation" data-topic class="entry">
+<h3><a href="#api-entity.rotation">entity.rotation</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.rotation&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>list[float]：ピッチ、ヨー</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.rotation&quot;)</code></pre>
+
+</article><article id="api-entity.view" data-topic class="entry">
+<h3><a href="#api-entity.view">entity.view</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.view&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>list[float]：視線の方向 [x,y,z]</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.view&quot;)</code></pre>
+
+</article><article id="api-entity.effects" data-topic class="entry">
+<h3><a href="#api-entity.effects">entity.effects</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.effects&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>list[dict]：type、amplifier、duration（tick）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.effects&quot;)</code></pre>
+
+</article><article id="api-entity.tags" data-topic class="entry">
+<h3><a href="#api-entity.tags">entity.tags</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.tags&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>list[str]：タグ名</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.tags&quot;)</code></pre>
+
+</article><article id="api-entity.add_tag" data-topic class="entry">
+<h3><a href="#api-entity.add_tag">entity.add_tag</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.add_tag&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>tag: str（最大64文字）</li><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>bool：追加したか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.add_tag&quot;, {&quot;tag&quot;: &quot;runner&quot;})</code></pre>
+
+</article><article id="api-entity.remove_tag" data-topic class="entry">
+<h3><a href="#api-entity.remove_tag">entity.remove_tag</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.remove_tag&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>tag: str（最大64文字）</li><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>bool：削除したか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.remove_tag&quot;, {&quot;tag&quot;: &quot;runner&quot;})</code></pre>
+
+</article><article id="api-entity.impulse" data-topic class="entry">
+<h3><a href="#api-entity.impulse">entity.impulse</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.impulse&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>vector: [x,y,z]（各軸-16〜16）</li><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.impulse&quot;, {&quot;vector&quot;: [0, 0.3, 0]})</code></pre>
+
+</article><article id="api-entity.clear_velocity" data-topic class="entry">
+<h3><a href="#api-entity.clear_velocity">entity.clear_velocity</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.clear_velocity&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.clear_velocity&quot;)</code></pre>
+
+</article><article id="api-entity.damage" data-topic class="entry">
+<h3><a href="#api-entity.damage">entity.damage</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.damage&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>amount: int（1〜200）</li><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>bool：ダメージを適用できたか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.damage&quot;, {&quot;amount&quot;: 1})</code></pre>
+<p class="note">この例は自分にダメージを与えます。</p>
+</article><article id="api-entity.remove" data-topic class="entry">
+<h3><a href="#api-entity.remove">entity.remove</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.remove&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str（同じ次元の非プレイヤー）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+mob = script_api(&quot;entity.spawn&quot;, {&quot;type&quot;: &quot;minecraft:pig&quot;})
+mob_id = mob[&quot;id&quot;]
+result = script_api(&quot;entity.remove&quot;, {&quot;id&quot;: mob_id})</code></pre>
+<p class="note">mob_idは entity.spawn の戻り値 [&quot;id&quot;] などから取得。自分は削除できません。</p>
+</article><article id="api-entity.trigger_event" data-topic class="entry">
+<h3><a href="#api-entity.trigger_event">entity.trigger_event</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.trigger_event&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str（同じ次元の非プレイヤー）</li><li>event: str（対象が対応する名前空間付きID）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+mob = script_api(&quot;entity.spawn&quot;, {&quot;type&quot;: &quot;minecraft:pig&quot;})
+mob_id = mob[&quot;id&quot;]
+result = script_api(&quot;entity.trigger_event&quot;, {&quot;id&quot;: mob_id, &quot;event&quot;: &quot;example:activate&quot;})</code></pre>
+<p class="note">mob_idとイベント名は使用するビヘイビアーパックに合わせます。</p>
+</article><article id="api-entity.teleport" data-topic class="entry">
+<h3><a href="#api-entity.teleport">entity.teleport</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.teleport&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>position: [x,y,z]（必須）</li><li>id: str または None = None</li><li>coordinates: str = &quot;relative&quot;</li><li>dimension: str または None = None</li></ul></dd><dt>戻り値</dt><dd>bool：移動できたか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.teleport&quot;, {&quot;position&quot;: [0, 2, 0]})</code></pre>
+<p class="note">次元を指定するなら coordinates=&quot;absolute&quot;。相対座標は対象Mobではなく接続プレイヤー基準。</p>
+</article><article id="api-entity.movement" data-topic class="entry">
+<h3><a href="#api-entity.movement">entity.movement</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.movement&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>dict：grounded、in_water、falling、sprinting、sneaking（利用できない値はNone）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.movement&quot;)</code></pre>
+
+</article><article id="api-entity.name_tag" data-topic class="entry">
+<h3><a href="#api-entity.name_tag">entity.name_tag</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.name_tag&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str または None = None</li></ul></dd><dt>戻り値</dt><dd>str または None：表示名札</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;entity.name_tag&quot;)</code></pre>
+
+</article><article id="api-entity.set_name_tag" data-topic class="entry">
+<h3><a href="#api-entity.set_name_tag">entity.set_name_tag</a></h3>
+<pre class="signature"><code>script_api(&quot;entity.set_name_tag&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>id: str（同じ次元の非プレイヤー）</li><li>text: str（最大64文字）</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+mob = script_api(&quot;entity.spawn&quot;, {&quot;type&quot;: &quot;minecraft:pig&quot;})
+mob_id = mob[&quot;id&quot;]
+result = script_api(&quot;entity.set_name_tag&quot;, {&quot;id&quot;: mob_id, &quot;text&quot;: &quot;練習用&quot;})</code></pre>
+<p class="note">mob_idは entity.spawn の結果 [&quot;id&quot;] などから取得。</p>
+</article></section><section class="reference-group" aria-label="block"><h2 id="api-section-4">block</h2><article id="api-block.read" data-topic class="entry">
+<h3><a href="#api-block.read">block.read</a></h3>
+<pre class="signature"><code>script_api(&quot;block.read&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>position: [x,y,z] = [0,-1,0]</li><li>coordinates: str = &quot;relative&quot;</li></ul></dd><dt>戻り値</dt><dd>dict または None：type、position、states</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;block.read&quot;)</code></pre>
+
+</article><article id="api-block.set" data-topic class="entry">
+<h3><a href="#api-block.set">block.set</a></h3>
+<pre class="signature"><code>script_api(&quot;block.set&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>type: str（名前空間付きID）</li><li>position: [x,y,z]（必須）</li><li>coordinates: str = &quot;relative&quot;</li><li>states: dict = {}</li></ul></dd><dt>戻り値</dt><dd>None</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;block.set&quot;, {&quot;position&quot;: [0, 0, 3], &quot;type&quot;: &quot;minecraft:oak_log&quot;, &quot;states&quot;: {&quot;pillar_axis&quot;: &quot;x&quot;}})</code></pre>
+<p class="note">既存ブロックを置き換えます。状態名はブロックごとに異なります。</p>
+</article></section><section class="reference-group" aria-label="scoreboard"><h2 id="api-section-5">scoreboard</h2><article id="api-scoreboard.create" data-topic class="entry">
+<h3><a href="#api-scoreboard.create">scoreboard.create</a></h3>
+<pre class="signature"><code>script_api(&quot;scoreboard.create&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>objective: str（pyw_ で始まる5〜16文字。小文字英数字と _ のみ）</li><li>display_name: str または None = None（省略時はID、最大64文字）</li></ul></dd><dt>戻り値</dt><dd>bool：新規作成したか</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;scoreboard.create&quot;, {&quot;objective&quot;: &quot;pyw_race&quot;, &quot;display_name&quot;: &quot;レース得点&quot;})</code></pre>
+<p class="note">同じIDがあれば変更せずFalse。表示欄は自動では切り替えません。</p>
+</article><article id="api-scoreboard.get" data-topic class="entry">
+<h3><a href="#api-scoreboard.get">scoreboard.get</a></h3>
+<pre class="signature"><code>script_api(&quot;scoreboard.get&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>objective: str（pyw_ で始まるID）</li></ul></dd><dt>戻り値</dt><dd>int または None：接続プレイヤーの得点。未作成・未記録はNone</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+result = script_api(&quot;scoreboard.get&quot;, {&quot;objective&quot;: &quot;pyw_race&quot;})</code></pre>
+<p class="note">0点と未記録を区別します。</p>
+</article><article id="api-scoreboard.set" data-topic class="entry">
+<h3><a href="#api-scoreboard.set">scoreboard.set</a></h3>
+<pre class="signature"><code>script_api(&quot;scoreboard.set&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>objective: str（作成済み）</li><li>value: int（32ビット符号付き整数）</li></ul></dd><dt>戻り値</dt><dd>int：設定後の得点</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+script_api(&quot;scoreboard.create&quot;, {&quot;objective&quot;: &quot;pyw_race&quot;})
+result = script_api(&quot;scoreboard.set&quot;, {&quot;objective&quot;: &quot;pyw_race&quot;, &quot;value&quot;: 10})</code></pre>
+<p class="note">接続プレイヤーのみ。ワールドに保存されます。</p>
+</article><article id="api-scoreboard.add" data-topic class="entry">
+<h3><a href="#api-scoreboard.add">scoreboard.add</a></h3>
+<pre class="signature"><code>script_api(&quot;scoreboard.add&quot;, options)</code></pre>
+<p></p>
+<dl><dt>引数</dt><dd><ul><li>objective: str（作成済み）</li><li>value: int（32ビット符号付き整数。負数可）</li></ul></dd><dt>戻り値</dt><dd>int：加算後の得点</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import script_api
+
+script_api(&quot;scoreboard.create&quot;, {&quot;objective&quot;: &quot;pyw_race&quot;})
+result = script_api(&quot;scoreboard.add&quot;, {&quot;objective&quot;: &quot;pyw_race&quot;, &quot;value&quot;: 2})</code></pre>
+<p class="note">未記録なら0から。合計が範囲外なら変更せずエラー。</p>
+</article></section><section class="reference-group" aria-label="ゲームイベント"><h2 id="ev-section-1">ゲームイベント</h2><article id="ev-run" data-topic class="entry">
+<h3><a href="#ev-run">run</a></h3>
+<pre class="signature"><code>@on_event(&quot;run&quot;)</code></pre>
+<p>「マイクラで実行」から開始した時</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;run&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-run_join" data-topic class="entry">
+<h3><a href="#ev-run_join">run_join</a></h3>
+<pre class="signature"><code>@on_event(&quot;run_join&quot;)</code></pre>
+<p>runとjoinの両方に登録する別名</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, dimension（kindはrunかjoin）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;run_join&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-join" data-topic class="entry">
+<h3><a href="#ev-join">join</a></h3>
+<pre class="signature"><code>@on_event(&quot;join&quot;)</code></pre>
+<p>実行中に接続対象が初回スポーンした時</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;join&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-respawn" data-topic class="entry">
+<h3><a href="#ev-respawn">respawn</a></h3>
+<pre class="signature"><code>@on_event(&quot;respawn&quot;)</code></pre>
+<p>接続対象が復活した時</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;respawn&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-break" data-topic class="entry">
+<h3><a href="#ev-break">break</a></h3>
+<pre class="signature"><code>@on_event(&quot;break&quot;)</code></pre>
+<p>ブロックを壊した時</p>
+<dl><dt>引数</dt><dd><ul><li>block: str（minecraft: から始まるID、省略なら全種）</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: block（壊す前のID）, position, x, y, z, dimension, item（あれば）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;break&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-place" data-topic class="entry">
+<h3><a href="#ev-place">place</a></h3>
+<pre class="signature"><code>@on_event(&quot;place&quot;)</code></pre>
+<p>ブロックを置いた時</p>
+<dl><dt>引数</dt><dd><ul><li>block: str（省略なら全種）</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: block, position, x, y, z, dimension, item（あれば）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;place&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-interact_block" data-topic class="entry">
+<h3><a href="#ev-interact_block">interact_block</a></h3>
+<pre class="signature"><code>@on_event(&quot;interact_block&quot;)</code></pre>
+<p>ブロックを操作した時</p>
+<dl><dt>引数</dt><dd><ul><li>block: str（省略なら全種）</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: block, position, x, y, z, dimension, item（あれば）</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;interact_block&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-interval" data-topic class="entry">
+<h3><a href="#ev-interval">interval</a></h3>
+<pre class="signature"><code>@on_event(&quot;interval&quot;, seconds=1)</code></pre>
+<p>間隔が来た時。重い処理中は溜まった分を繰り返さない</p>
+<dl><dt>引数</dt><dd><ul><li>seconds: float = 1（0.05〜3600）</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, tick, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;interval&quot;, seconds=1)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-kill" data-topic class="entry">
+<h3><a href="#ev-kill">kill</a></h3>
+<pre class="signature"><code>@on_event(&quot;kill&quot;)</code></pre>
+<p>モンスターを倒した時</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, mob, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;kill&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-mob_kill" data-topic class="entry">
+<h3><a href="#ev-mob_kill">mob_kill</a></h3>
+<pre class="signature"><code>@on_event(&quot;mob_kill&quot;)</code></pre>
+<p>指定範囲のMobを倒した時</p>
+<dl><dt>引数</dt><dd><ul><li>mob: str = &quot;monsters&quot;（&quot;all&quot; またはエンティティIDでも可）</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, mob, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;mob_kill&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-hurt" data-topic class="entry">
+<h3><a href="#ev-hurt">hurt</a></h3>
+<pre class="signature"><code>@on_event(&quot;hurt&quot;)</code></pre>
+<p>自分の体力が減った時</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, damage, health, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;hurt&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-item_use" data-topic class="entry">
+<h3><a href="#ev-item_use">item_use</a></h3>
+<pre class="signature"><code>@on_event(&quot;item_use&quot;, item=&quot;minecraft:snowball&quot;)</code></pre>
+<p>アイテムを使用した時</p>
+<dl><dt>引数</dt><dd><ul><li>item: str = &quot;minecraft:snowball&quot;</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, item, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;item_use&quot;, item=&quot;minecraft:snowball&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-button" data-topic class="entry">
+<h3><a href="#ev-button">button</a></h3>
+<pre class="signature"><code>@on_event(&quot;button&quot;, x=0, y=64, z=0, dimension=&quot;overworld&quot;)</code></pre>
+<p>指定座標のボタンを押した時</p>
+<dl><dt>引数</dt><dd><ul><li>x: int = 0</li><li>y: int = 0</li><li>z: int = 0</li><li>dimension: str = &quot;overworld&quot;（minecraft: を付けない）</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, block, position, x, y, z, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;button&quot;, x=0, y=64, z=0, dimension=&quot;overworld&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-enter_region" data-topic class="entry">
+<h3><a href="#ev-enter_region">enter_region</a></h3>
+<pre class="signature"><code>@on_event(&quot;enter_region&quot;, region=&quot;gate&quot;)</code></pre>
+<p>監視エリアへ外から入った時</p>
+<dl><dt>引数</dt><dd><ul><li>region: str（監視エリア名、省略で全件）</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, region, position, dimension, region_dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import watch_region
+watch_region(&quot;gate&quot;, [0,0,3], [1,2,4], coordinates=&quot;relative&quot;)
+
+from pyworld import on_event, event_data, chat
+
+@on_event(&quot;enter_region&quot;, region=&quot;gate&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-leave_region" data-topic class="entry">
+<h3><a href="#ev-leave_region">leave_region</a></h3>
+<pre class="signature"><code>@on_event(&quot;leave_region&quot;, region=&quot;gate&quot;)</code></pre>
+<p>監視エリアの内側から出た時</p>
+<dl><dt>引数</dt><dd><ul><li>region: str（監視エリア名、省略で全件）</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, region, position, dimension, region_dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import watch_region
+watch_region(&quot;gate&quot;, [0,0,3], [1,2,4], coordinates=&quot;relative&quot;)
+
+from pyworld import on_event, event_data, chat
+
+@on_event(&quot;leave_region&quot;, region=&quot;gate&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-interact_entity" data-topic class="entry">
+<h3><a href="#ev-interact_entity">interact_entity</a></h3>
+<pre class="signature"><code>@on_event(&quot;interact_entity&quot;)</code></pre>
+<p>エンティティを操作した時</p>
+<dl><dt>引数</dt><dd><ul><li>entity_type: str（エンティティID、省略なら全種）</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, entity_id, entity_type, item, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;interact_entity&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-dimension_change" data-topic class="entry">
+<h3><a href="#ev-dimension_change">dimension_change</a></h3>
+<pre class="signature"><code>@on_event(&quot;dimension_change&quot;)</code></pre>
+<p>別の次元へ移動した時</p>
+<dl><dt>引数</dt><dd><ul><li>なし</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, from_dimension, to_dimension, from_position, to_position, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;dimension_change&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article><article id="ev-script_event" data-topic class="entry">
+<h3><a href="#ev-script_event">script_event</a></h3>
+<pre class="signature"><code>@on_event(&quot;script_event&quot;)</code></pre>
+<p>接続者発のカスタムイベントを受け取った時</p>
+<dl><dt>引数</dt><dd><ul><li>event_id: str（名前空間付きID、省略なら全件）</li></ul></dd><dt>戻り値</dt><dd>コールバックに直接値を渡しません。event_data() のキー: kind, event_id, message, dimension</dd></dl>
+<h4>使用例</h4><pre><code>from pyworld import on_event, event_data, chat
+
+@on_event(&quot;script_event&quot;)
+def handle():
+    data = event_data()
+    chat(str(data))</code></pre>
+
+</article></section><section><h2 id="bedrock-commands">統合版チャットコマンド（転送対象）</h2><p>以下の名称を <a href="#fn-run_command"><code>run_command</code></a> または <a href="#fn-try_command"><code>try_command</code></a> へ1行で渡せます。個々のコマンド構文は <a href="https://learn.microsoft.com/ja-jp/minecraft/creator/commands/commands/?view=minecraft-bedrock-stable">Microsoft Learnのコマンドリファレンス</a>へ。別名、実験的設定、サーバー用途の違いもあります。</p><p><code>/aimassist</code> ／ <code>/alwaysday</code> ／ <code>/camera</code> ／ <code>/camerashake</code> ／ <code>/clear</code> ／ <code>/clearspawnpoint</code> ／ <code>/clone</code> ／ <code>/controlscheme</code> ／ <code>/damage</code> ／ <code>/daylock</code> ／ <code>/dialogue</code> ／ <code>/difficulty</code> ／ <code>/effect</code> ／ <code>/enchant</code> ／ <code>/event</code> ／ <code>/execute</code> ／ <code>/experience</code> ／ <code>/fill</code> ／ <code>/fog</code> ／ <code>/function</code> ／ <code>/gamemode</code> ／ <code>/gamerule</code> ／ <code>/gametest</code> ／ <code>/give</code> ／ <code>/help</code> ／ <code>/hud</code> ／ <code>/inputpermission</code> ／ <code>/kill</code> ／ <code>/list</code> ／ <code>/locate</code> ／ <code>/loot</code> ／ <code>/me</code> ／ <code>/mobevent</code> ／ <code>/msg</code> ／ <code>/music</code> ／ <code>/packstack</code> ／ <code>/particle</code> ／ <code>/place</code> ／ <code>/playanimation</code> ／ <code>/playsound</code> ／ <code>/recipe</code> ／ <code>/replaceitem</code> ／ <code>/ride</code> ／ <code>/say</code> ／ <code>/schedule</code> ／ <code>/scoreboard</code> ／ <code>/scriptevent</code> ／ <code>/setblock</code> ／ <code>/setmaxplayers</code> ／ <code>/setworldspawn</code> ／ <code>/spawnpoint</code> ／ <code>/spreadplayers</code> ／ <code>/stopsound</code> ／ <code>/structure</code> ／ <code>/summon</code> ／ <code>/tag</code> ／ <code>/teleport</code> ／ <code>/tell</code> ／ <code>/tellraw</code> ／ <code>/testfor</code> ／ <code>/testforblock</code> ／ <code>/testforblocks</code> ／ <code>/tickingarea</code> ／ <code>/time</code> ／ <code>/title</code> ／ <code>/titleraw</code> ／ <code>/toggledownfall</code> ／ <code>/tp</code> ／ <code>/w</code> ／ <code>/weather</code> ／ <code>/xp</code></p></section></main><script>
+const field=document.querySelector("#filter");
+const entries=[...document.querySelectorAll("[data-topic]")];
+const index=[...document.querySelectorAll("ul#index div a")];
+const groups=[...document.querySelectorAll(".reference-group")];
+const label=document.querySelector("#matches");
+const lookup=new Map(entries.map(entry=>[entry.id,entry]));
+function filter() {
+  const words=field.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  for (const entry of entries) entry.hidden=!words.every(w=>entry.textContent.toLowerCase().includes(w));
+  for (const group of groups) group.hidden=![...group.querySelectorAll("[data-topic]")].some(entry=>!entry.hidden);
+  for (const a of index) a.hidden=lookup.get(a.hash.slice(1)).hidden;
+  for (const li of document.querySelectorAll("#index li")) li.hidden=![...li.querySelectorAll("div a")].some(a=>!a.hidden);
+  const shown=entries.filter(entry=>!entry.hidden).length;
+  label.textContent=shown ? shown+"件" : "一致する項目がありません";
+}
+field.addEventListener("input",filter);
+window.addEventListener("hashchange",()=>{
+  const hit=lookup.get(location.hash.slice(1));
+  if(hit?.hidden){field.value="";filter();hit.scrollIntoView();}
+});
+filter();
+</script></body></html>
