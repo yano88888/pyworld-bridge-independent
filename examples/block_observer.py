@@ -1,4 +1,4 @@
-# 独立版のテストワールドでブロックを置いて、右クリックしてみよう。
+# テストワールドでブロックを置いて、右クリックしてみよう。
 from pyworld import chat, event_data, on_event, set_actionbar
 
 counts = {}

@@ -20,16 +20,16 @@ def release(destination):
     with ZipFile(pack,"w",ZIP_DEFLATED) as z:
         for n in PACK:z.writestr(n,(ROOT/"pack"/n).read_bytes())
     destination.mkdir(parents=True,exist_ok=True)
-    outer=destination/"PyWorld-Bridge-Independent-preview-Pack-0.4.7-Windows.zip"
-    standalone=destination/"PyWorld-Independent-0.4.7.mcpack"
+    outer=destination/"PyWorld-Bridge-0.4.7-Windows.zip"
+    standalone=destination/"PyWorld-Bridge-0.4.7.mcpack"
     if outer.exists() or standalone.exists(): raise FileExistsError("出力先は空にしてください。")
     standalone.write_bytes(pack.getvalue())
     with ZipFile(outer,"x",ZIP_DEFLATED) as z:
-        for n in FILES:z.writestr("PyWorld-Independent/"+n,(ROOT/n).read_bytes())
-        z.writestr("PyWorld-Independent/"+standalone.name,standalone.read_bytes())
+        for n in FILES:z.writestr("PyWorld-Bridge/"+n,(ROOT/n).read_bytes())
+        z.writestr("PyWorld-Bridge/"+standalone.name,standalone.read_bytes())
     with ZipFile(outer) as z:
         assert z.testzip() is None and len(z.namelist())==len(FILES)+1
-        with ZipFile(BytesIO(z.read("PyWorld-Independent/"+standalone.name))) as nested:
+        with ZipFile(BytesIO(z.read("PyWorld-Bridge/"+standalone.name))) as nested:
             assert nested.testzip() is None and set(nested.namelist())==set(PACK)
     print(outer,outer.stat().st_size,len(FILES)+1)
 

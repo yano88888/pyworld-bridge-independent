@@ -1,4 +1,4 @@
-# 独立版テストワールドで「マイクラで実行」
+# テストワールドで開いてから「マイクラで実行」
 from pyworld import set_actionbar, run_command, wait
 
 for left in range(3, 0, -1):

@@ -202,7 +202,7 @@ async function confirm(key,code,socket){
   }
   await nap(80);
  }
- throw unavailable("独立版の実行パックが見つからないか、一時停止中です。","PACK_TIMEOUT");
+ throw unavailable("PyWorld Bridgeの実行パックが見つからないか、一時停止中です。","PACK_TIMEOUT");
 }
 async function ctl(verb,part="",key=ticket()){
  const socket=peer;

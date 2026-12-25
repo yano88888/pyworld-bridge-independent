@@ -95,7 +95,7 @@ if catalog.is_file():
     api_source = (catalog.parent / "runtime.js").read_text(encoding="utf-8")
 else:
     from zipfile import ZipFile
-    matches = sorted(REPO.glob("PyWorld-Independent-*.mcpack"))
+    matches = sorted(REPO.glob("PyWorld-Bridge-*.mcpack")) or sorted(REPO.glob("PyWorld-Independent-*.mcpack"))
     if matches:
         with ZipFile(matches[-1]) as pack:
             command_source = pack.read("scripts/command_tools.js").decode()

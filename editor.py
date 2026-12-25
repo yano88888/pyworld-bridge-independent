@@ -228,7 +228,7 @@ class Editor:
         self.diagnostic_source = None
         self.session=tempfile.TemporaryDirectory(prefix="PyWorldIndependent-")
         self.status=tk.StringVar(value="未接続")
-        window.title("PyWorld Bridge | 独立版プレビュー")
+        window.title("PyWorld Bridge | プレビュー")
         window.geometry("1160x760")
         window.minsize(780,500)
         self.theme_path = recovery_file.with_name("appearance.txt") if recovery_file else None
@@ -1414,7 +1414,7 @@ class Editor:
         self.render_tabs()
         self.active_file.set(filename + ("  ●" if self.code.edit_modified() else ""))
         self.queue_editor_update()
-        self.root.title("PyWorld Bridge | 独立版 - "+(self.file.name if self.file else "無題")+(" *" if self.code.edit_modified() else ""))
+        self.root.title("PyWorld Bridge - "+(self.file.name if self.file else "無題")+(" *" if self.code.edit_modified() else ""))
     def confirm_replace(self):
         if not self.code.edit_modified():
             return True
@@ -1737,7 +1737,7 @@ class Editor:
                 previous=self.status.get()
                 self.refresh("waiting",can_stop_waiting=m.get("canStop") is True and self.state!="stopping")
                 message={
-                    "old_pack":"通信は接続済み。独立版の実行パック 0.4.7 を確認してください。",
+                    "old_pack":"通信は接続済み。PyWorld Bridgeの実行パック 0.4.7 を確認してください。",
                     "operation":"応答待ち。復帰後に停止を確認します。自動で再実行はしません。",
                 }.get(m.get("reason"),"通信は接続済み。ゲームを再開すると自動で再確認します。")
                 if self.can_stop_waiting:
