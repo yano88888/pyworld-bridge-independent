@@ -53,7 +53,7 @@ async function install(f,legacy=false){
  globalThis.__indMock={world:f.world,system:f.system,BlockPermutation:permutations,createLab};
  let s=readFileSync(new URL("../pack/scripts/main.js",import.meta.url),"utf8");
  s=s.replace(/^import .*?;\r?$/gm,"");
- if(legacy)s=s.replace("mark(ticket,53)","mark(ticket,52)").replace("+diagnosticStride*classifyError(error)","");
+ if(legacy)s=s.replace("mark(ticket,54)","mark(ticket,52)").replace("+diagnosticStride*classifyError(error)","");
  const replacement="const {world,system,BlockPermutation,ItemStack,createLab}=globalThis.__indMock;\n";
  await import("data:text/javascript;base64,"+Buffer.from(replacement+s+"\n//"+Math.random()).toString("base64"));
 }
@@ -381,7 +381,7 @@ test("bridge reports an old pack without falsely marking the socket disconnected
  const w=new WebSocket((await wait("copy")).text.split(" ")[1]);t.after(()=>w.terminate());
  const calls=[];w.on("message",b=>{
   const m=JSON.parse(b.toString()), cmd=m.body.commandLine;calls.push(cmd);
-  const code=/ (47 47|48 48|49 49|50 50|51 51|52 52|53 53)$/.test(cmd)?1:0;
+  const code=/ (47 47|48 48|49 49|50 50|51 51|52 52|53 53|54 54)$/.test(cmd)?1:0;
   w.send(JSON.stringify({header:{requestId:m.header.requestId,messagePurpose:"commandResponse"},body:{statusCode:code}}));
  });
  assert.equal((await wait("waiting")).reason,"old_pack");
@@ -1001,7 +1001,7 @@ test("initial silence keeps the same approved connection and never queues action
  assert.equal(sock.readyState,WebSocket.OPEN);
  block=false;
  const restored=await h.wait("ready");
- assert.equal(restored.packVersion,"0.4.7");assert.equal(restored.restored,true);
+ assert.equal(restored.packVersion,"1.0.0");assert.equal(restored.restored,true);
  f.tick(100);assert.deepEqual(f.lines,[]);
  assert.equal(h.issued.filter(c=>c.startsWith("scriptevent pworldind:open ")).length,0);
  assert.equal(h.events.filter(e=>e.event==="handshake").length,1);
@@ -1107,9 +1107,9 @@ test("stop requested during game silence is acknowledged before making the conne
  assert.equal(h.events.filter(e=>e.event==="handshake").length,1);
 });
 
-test("0.4.7 reports wait and completion with trace disabled, then can execute again", {timeout:14000}, async t=>{
+test("1.0.0 reports wait and completion with trace disabled, then can execute again", {timeout:14000}, async t=>{
  const f=fake(),h=await rig(t,f);await h.connect();
- assert.equal((await h.wait("ready")).packVersion,"0.4.7");
+ assert.equal((await h.wait("ready")).packVersion,"1.0.0");
  h.send({action:"trace_mode",enabled:false});
  await h.wait(e=>e.event==="trace"&&e.line===0);
  const start=h.events.length;
@@ -1131,7 +1131,7 @@ test("0.4.7 reports wait and completion with trace disabled, then can execute ag
  assert.equal(h.events.filter(e=>e.event==="handshake").length,1);
 });
 
-test("0.4.7 distinguishes event wait, explicit wait inside a callback, and errors with a cause", {timeout:16000}, async t=>{
+test("1.0.0 distinguishes event wait, explicit wait inside a callback, and errors with a cause", {timeout:16000}, async t=>{
  const f=fake(),h=await rig(t,f);await h.connect();
  h.send({action:"trace_mode",enabled:false});
  const start=h.events.length;

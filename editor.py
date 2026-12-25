@@ -228,7 +228,7 @@ class Editor:
         self.diagnostic_source = None
         self.session=tempfile.TemporaryDirectory(prefix="PyWorldIndependent-")
         self.status=tk.StringVar(value="未接続")
-        window.title("PyWorld Bridge | プレビュー")
+        window.title("PyWorld Bridge")
         window.geometry("1160x760")
         window.minsize(780,500)
         self.theme_path = recovery_file.with_name("appearance.txt") if recovery_file else None
@@ -1492,6 +1492,7 @@ class Editor:
                 self.log(self.game_log,"初回に Setup.cmd で接続用のwsを入れてください。\n");return
             try:
                 self.bridge=subprocess.Popen(["node",str(ROOT/"bridge/local.mjs")],cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",creationflags=FLAGS)
+            except FileNotFoundError: self.log(self.game_log,"Node.js が見つかりません。Node.js 24 を入れ、エディタを開き直してください。\n");return
             except OSError as exc: self.log(self.game_log,str(exc)+"\n");return
             threading.Thread(target=self.bridge_read,args=(self.bridge,),daemon=True).start()
         self.refresh("connecting")
@@ -1568,8 +1569,8 @@ class Editor:
         if self.connection_qa is not None:
             return
         self.tabs.select(self.game_tab)
-        if self.state != "ready" or not self.bridge or self.bridge.poll() is not None or self.connected_pack not in ("0.4.6","0.4.7"):
-            self.log(self.game_log,"[QA] スキップ：応答する0.4.6／0.4.7パックに接続済み・停止済みのときだけ実行します。新規接続はしません。\n")
+        if self.state != "ready" or not self.bridge or self.bridge.poll() is not None or self.connected_pack not in ("0.4.6","0.4.7","1.0.0"):
+            self.log(self.game_log,"[QA] スキップ：対応する実行パックに接続済み・停止済みのときだけ実行します。新規接続はしません。\n")
             return
         self.connection_qa = {"n":0,"phase":"","until":0,"finish":None,
                               "legacy":self.connected_pack=="0.4.6"}
@@ -1737,7 +1738,7 @@ class Editor:
                 previous=self.status.get()
                 self.refresh("waiting",can_stop_waiting=m.get("canStop") is True and self.state!="stopping")
                 message={
-                    "old_pack":"通信は接続済み。PyWorld Bridgeの実行パック 0.4.7 を確認してください。",
+                    "old_pack":"通信は接続済み。PyWorld Bridgeの実行パック 1.0.0 を確認してください。",
                     "operation":"応答待ち。復帰後に停止を確認します。自動で再実行はしません。",
                 }.get(m.get("reason"),"通信は接続済み。ゲームを再開すると自動で再確認します。")
                 if self.can_stop_waiting:
@@ -1807,7 +1808,7 @@ class Editor:
                         elif version == "0.4.5":
                             old = "（実行行の表示は0.4.6が必要）"
                         elif version == "0.4.6":
-                            old = "（待機・完了の判定は0.4.7パックが必要）"
+                            old = "（待機・完了の判定は0.4.7以降のパックが必要）"
                         else:
                             old = ""
                         self.log(self.game_log, f"実行パック {version} に接続{old}\n")

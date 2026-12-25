@@ -3,7 +3,7 @@ import { createLab } from "./runtime.js";
 
 const objective = "pworld_ind";
 const diagnostic = "pw_runtime_error";
-// State reply values and diagnostic reason IDs are part of the 0.4.7 bridge protocol.
+// State reply values and diagnostic reason IDs are part of the bridge state protocol.
 const statusCode={running:1,waiting:2,listening:3,complete:4};
 const diagnosticStride=50001;
 function classifyError(error){
@@ -83,7 +83,7 @@ function listener(event){
  if(!person||!/^pw[a-z0-9]{10}$/.test(ticket))return;
  try{
   const verb=event.id.slice(10);
-  if(verb==="hello"){if(flow.owner&&flow.owner!==person.id&&Date.now()<flow.until)throw Error("別のプレイヤーが使用中です。");stop();transfer=null;flow.builds.clear();flow.owner=person.id;renew();mark(diagnostic,0);mark(ticket,53);return;}
+  if(verb==="hello"){if(flow.owner&&flow.owner!==person.id&&Date.now()<flow.until)throw Error("別のプレイヤーが使用中です。");stop();transfer=null;flow.builds.clear();flow.owner=person.id;renew();mark(diagnostic,0);mark(ticket,54);return;}
   if(person.id!==flow.owner)throw Error("別のプレイヤーの接続です。");
   if(verb!=="stop"&&Date.now()>flow.until)throw Error("接続待ち時間を超えました。つなぎ直してください。");
   if(verb==="keep"){renew();mark(ticket,42);return;}

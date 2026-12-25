@@ -44,8 +44,8 @@ try {
   console.log(pairing.text);
   const ready=await waitFor(event("ready"),0,190000);
   console.log("Real pack:",ready.packVersion);
-  assert.ok(["0.4.6","0.4.7"].includes(ready.packVersion));
-  const modern=ready.packVersion==="0.4.7";
+  assert.ok(["0.4.6","0.4.7","1.0.0"].includes(ready.packVersion));
+  const modern=ready.packVersion!=="0.4.6";
   if(modern)send("trace_mode",{enabled:false});
   for(let round=1;round<=20;round++) {
     const from=events.length;

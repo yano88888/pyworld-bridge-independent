@@ -248,7 +248,7 @@ class EditorTest(unittest.TestCase):
     def test_connected_qa_runs_twenty_rounds_without_pairing_or_editing(self):
         import json
         from unittest.mock import Mock
-        for version in ("0.4.6","0.4.7"):
+        for version in ("0.4.6","0.4.7","1.0.0"):
             with self.subTest(version=version):
                 win=tk.Tk();win.withdraw();app=Editor(win, recovery_file=None)
                 try:

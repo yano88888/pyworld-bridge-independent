@@ -5,9 +5,9 @@
     "description": "Unofficial local test pack. Not associated with Mojang or Microsoft.",
     "uuid": "74c568b7-ae8f-4d21-bd59-1ac98e425944",
     "version": [
+      1,
       0,
-      4,
-      7
+      0
     ],
     "min_engine_version": [
       1,
@@ -22,9 +22,9 @@
       "uuid": "813dbb0a-8b54-45bb-a68c-2ba9a108d592",
       "entry": "scripts/main.js",
       "version": [
+        1,
         0,
-        4,
-        7
+        0
       ]
     }
   ],

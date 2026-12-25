@@ -58,7 +58,7 @@ for(const mode of ["encrypted","wrong-key","wrong-request","plaintext-after-hand
   });
   if(mode==="encrypted"){
    const m=await wait("ready");
-   assert.ok(m.packVersion);
+   assert.equal(m.packVersion,"1.0.0");
    assert.equal(later[0],"list");
    assert.match(later[1],/^scriptevent pworldind:hello /);
   }else{

@@ -62,7 +62,7 @@ const reasons=[
  "マイクラがコマンドを受理しませんでした。構文・対象・権限を確認してください。",
  "引数が無効か、対応範囲外の操作です。"
 ];
-const reportsState=()=>packVersion==="0.4.7";
+const reportsState=()=>packVersion==="1.0.0"||packVersion==="0.4.7";
 const supportsTrace=()=>reportsState()||packVersion==="0.4.6";
 let lastRunState=null, stateBusy=false;
 let traceEnabled=true,traceBusy=false,traceEpoch=0,lastTrace=0,traceValues=[0];
@@ -171,7 +171,7 @@ async function confirm(key,code,socket){
  for(let i=0;i<32;i++){
   if(!isOpen(socket))throw Error("マイクラとの接続が終了しました。");
   if(code===47){
-   for(const [number,version] of [[53,"0.4.7"],[52,"0.4.6"],[51,"0.4.5"],[50,"0.4.4"],[49,"0.4.3"],[48,"0.4.2"],[47,"0.4.1"]]){
+   for(const [number,version] of [[54,"1.0.0"],[53,"0.4.7"],[52,"0.4.6"],[51,"0.4.5"],[50,"0.4.4"],[49,"0.4.3"],[48,"0.4.2"],[47,"0.4.1"]]){
     const probe=await rpc("scoreboard players test "+key+" pworld_ind "+number+" "+number);
     if(probe.statusCode===0){
      await success("scoreboard players reset "+key+" pworld_ind");
@@ -192,7 +192,7 @@ async function confirm(key,code,socket){
    const old=await rpc("scoreboard players test "+key+" pworld_ind 42 46");
    if(old.statusCode===0){
     await success("scoreboard players reset "+key+" pworld_ind");
-    throw unavailable("実行パックが旧版です。0.4.7を有効にしてください。","OLD_PACK");
+    throw unavailable("実行パックが旧版です。1.0.0を有効にしてください。","OLD_PACK");
    }
   }
   const b=await rpc("scoreboard players test "+key+" pworld_ind -7 -7");
